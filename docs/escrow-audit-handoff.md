@@ -17,6 +17,10 @@ The candidate was deployed to Solana devnet on November 30, 2026:
 - deployment slot: `528117206`; and
 - deployed data length: 366,152 bytes.
 
+The program dumped from devnet and the local `anchor build --no-idl` output are
+byte-for-byte identical. Both have SHA-256 digest
+`ffa870f58fc556419ea8c439153b44603a720732ace10d052b9c67d15ffd6c78`.
+
 `scripts/test-escrow-devnet.sh` passed against that deployment. The test creates
 two independently signed wallet bids, pays the highest wallet bid to a devnet
 treasury, returns the losing escrow through the permissionless refund path, and
