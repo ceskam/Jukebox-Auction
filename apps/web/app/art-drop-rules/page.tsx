@@ -19,7 +19,7 @@ export default function ArtDropRulesPage() {
       <article className="legal-card">
         <span className="eyebrow">Beta program</span>
         <h1>AdBidCoin Art Drop Rules</h1>
-        <p className="hint">Last updated November 13, 2026</p>
+        <p className="hint">Last updated November 29, 2026</p>
 
         <h2>How a drop works</h2>
         <p>
