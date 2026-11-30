@@ -18,6 +18,15 @@ test("card bidding appears before unavailable wallet bidding", () => {
   assert.match(source, /href="#card-bidding">Bid with Card/);
 });
 
+test("card bidding exposes availability before sign-in and clears expired sessions", () => {
+  const component = read("apps/web/CardBidAccount.tsx");
+  const availabilityRoute = read("apps/web/app/api/card-bids/availability/route.ts");
+  assert.match(component, /fetch\("\/api\/card-bids\/availability"/);
+  assert.match(component, /response\.status === 401/);
+  assert.match(component, /Your secure sign-in expired/);
+  assert.match(availabilityRoute, /getCardBidAvailability\(\)/);
+});
+
 test("share graphics use ImageResponse-compatible flex layouts", () => {
   const source = read("apps/web/app/api/reports/[auctionId]/image/route.ts");
   assert.doesNotMatch(source, /display: "grid"/);

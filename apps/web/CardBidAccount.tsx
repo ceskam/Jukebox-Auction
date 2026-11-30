@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { track } from "@vercel/analytics";
 import { createSupabaseBrowserClient } from "./lib/supabase/client";
 import { MIN_CARD_BID_USD } from "./lib/bid-rules";
 
@@ -73,10 +74,42 @@ export default function CardBidAccount({ auctionId, minimumBid }: Props) {
 
   useEffect(() => setBidAmount(String(cardMinimumBid)), [cardMinimumBid]);
 
+  useEffect(() => {
+    let active = true;
+    async function loadAvailability() {
+      try {
+        const response = await fetch("/api/card-bids/availability", { cache: "no-store" });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.message ?? "Could not check card bidding.");
+        if (active) {
+          setFeePercent(result.feePercent ?? 0);
+          setStripe(result.stripe);
+        }
+      } catch (error) {
+        if (active) {
+          setStripe({
+            enabled: false,
+            reason: error instanceof Error ? error.message : "Could not check card bidding.",
+          });
+        }
+      }
+    }
+    void loadAvailability();
+    return () => {
+      active = false;
+    };
+  }, []);
+
   async function refresh(token = accessToken) {
     if (!token) return;
     const response = await fetch("/api/card-bids", { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" });
     const result = await response.json();
+    if (response.status === 401) {
+      await supabase.auth.signOut();
+      setAccessToken("");
+      setSignedInEmail("");
+      throw new Error("Your secure sign-in expired. Request a new email sign-in link to continue.");
+    }
     if (!response.ok) throw new Error(result.message ?? "Could not load card bids.");
     setFeePercent(result.feePercent);
     setStripe(result.stripe);
@@ -97,6 +130,7 @@ export default function CardBidAccount({ auctionId, minimumBid }: Props) {
       // will be unable to consume the session.
       options: { emailRedirectTo: window.location.origin },
     });
+    if (!error) track("card_signin_requested");
     setMessage(error ? error.message : "Check your email for the secure sign-in link.");
     setBusy(false);
   }
@@ -105,6 +139,7 @@ export default function CardBidAccount({ auctionId, minimumBid }: Props) {
     setBusy(true);
     setMessage("");
     try {
+      track("card_bid_checkout_started", { bid_value_usdc: amount });
       const response = await fetch("/api/card-bids/checkout", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` },
@@ -112,6 +147,7 @@ export default function CardBidAccount({ auctionId, minimumBid }: Props) {
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.message ?? "Could not start card authorization.");
+      track("card_bid_checkout_opened", { bid_value_usdc: amount });
       window.location.assign(result.url);
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Could not start card authorization.");
