@@ -101,6 +101,7 @@ export async function depositUsdcBidEscrow({ amountUsdc, wallet, auctionId }: { 
   const bidder = new PublicKey(wallet);
   const programId = new PublicKey(String(prepared.programId));
   const auctionPda = new PublicKey(String(prepared.auctionPda));
+  const [configPda] = PublicKey.findProgramAddressSync([new TextEncoder().encode("config")], programId);
   const connection = new Connection(rpcUrl, "confirmed");
   const nonceBytes = crypto.getRandomValues(new Uint8Array(8));
   const nonce = new DataView(nonceBytes.buffer).getBigUint64(0, true);
@@ -119,6 +120,7 @@ export async function depositUsdcBidEscrow({ amountUsdc, wallet, auctionId }: { 
     programId,
     keys: [
       { pubkey: bidder, isSigner: true, isWritable: true },
+      { pubkey: configPda, isSigner: false, isWritable: false },
       { pubkey: auctionPda, isSigner: false, isWritable: false },
       { pubkey: escrowPda, isSigner: false, isWritable: true },
       { pubkey: source, isSigner: false, isWritable: true },

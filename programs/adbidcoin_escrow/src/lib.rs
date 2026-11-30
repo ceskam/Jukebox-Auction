@@ -164,6 +164,7 @@ pub struct InitializeAuction<'info> {
 #[instruction(amount: u64, nonce: u64)]
 pub struct DepositBid<'info> {
     #[account(mut)] pub bidder: Signer<'info>,
+    #[account(seeds = [b"config"], bump = config.bump)] pub config: Account<'info, Config>,
     #[account(mut, seeds = [b"auction", &auction.sequence.to_le_bytes()], bump = auction.bump)] pub auction: Account<'info, AuctionEscrow>,
     #[account(init, payer = bidder, space = 8 + BidEscrow::INIT_SPACE, seeds = [b"bid", auction.key().as_ref(), bidder.key().as_ref(), &nonce.to_le_bytes()], bump)]
     pub bid: Account<'info, BidEscrow>,
@@ -171,7 +172,7 @@ pub struct DepositBid<'info> {
     pub bidder_token_account: Account<'info, TokenAccount>,
     #[account(init, payer = bidder, associated_token::mint = usdc_mint, associated_token::authority = bid)]
     pub vault: Account<'info, TokenAccount>,
-    pub usdc_mint: Account<'info, Mint>,
+    #[account(address = config.usdc_mint)] pub usdc_mint: Account<'info, Mint>,
     pub token_program: Program<'info, Token>,
     pub associated_token_program: Program<'info, AssociatedToken>,
     pub system_program: Program<'info, System>,
