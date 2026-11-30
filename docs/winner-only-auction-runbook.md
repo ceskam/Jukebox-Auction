@@ -65,10 +65,12 @@ public settlement-receipt view. Re-running it is safe.
    winner and destination rejection, and mixed card/wallet settlement.
 3. Create a dedicated program keypair, then run
    `anchor keys sync` so `Anchor.toml` and `declare_id!` match that keypair.
-4. Test initialize, deposit, finalize, winner settlement, loser refund,
+4. After deploying to devnet, run `scripts/test-escrow-devnet.sh` to test
+   initialize, deposit, finalize, winner settlement, loser refund,
    permissionless loser recovery, emergency timeout recovery, duplicate
    settlement rejection, invalid destination rejection, and mixed card/wallet
-   auctions on localnet and devnet.
+   auctions on localnet and devnet. The devnet test refuses non-devnet RPCs and
+   requires at least 0.15 devnet SOL after deployment.
 5. Obtain an independent audit. Deploy to mainnet only after findings are fixed.
 6. Fund the dedicated escrow authority with only enough SOL for account creation
    and settlement fees. Store its 64-byte keypair as base64 in the server-only
