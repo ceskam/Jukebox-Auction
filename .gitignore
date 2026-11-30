@@ -5,6 +5,8 @@ attention-bid.db-shm
 attention-bid.db-wal
 npm-debug.log*
 *.tsbuildinfo
+target/
+.anchor/
 .env*
 !.env.example
 !apps/web/.env.example

@@ -59,16 +59,20 @@ public settlement-receipt view. Re-running it is safe.
 ## Solana escrow
 
 1. Install the Solana and Anchor 0.30.1 toolchains.
-2. Run `anchor build`, create a dedicated program keypair, then run
+2. Run `anchor build`, then run `anchor run test`. The local test harness uses
+   checksum-pinned official SPL Token 3.5.0 and Associated Token Account 1.1.2
+   binaries and verifies wallet-winner settlement, loser refunds, invalid
+   winner and destination rejection, and mixed card/wallet settlement.
+3. Create a dedicated program keypair, then run
    `anchor keys sync` so `Anchor.toml` and `declare_id!` match that keypair.
-3. Test initialize, deposit, finalize, winner settlement, loser refund,
+4. Test initialize, deposit, finalize, winner settlement, loser refund,
    duplicate settlement rejection, invalid destination rejection, and mixed
    card/wallet auctions on localnet and devnet.
-4. Obtain an independent audit. Deploy to mainnet only after findings are fixed.
-5. Fund the dedicated escrow authority with only enough SOL for account creation
+5. Obtain an independent audit. Deploy to mainnet only after findings are fixed.
+6. Fund the dedicated escrow authority with only enough SOL for account creation
    and settlement fees. Store its 64-byte keypair as base64 in the server-only
    `SOLANA_ESCROW_AUTHORITY_SECRET_KEY_BASE64` variable.
-6. Set `SOLANA_ESCROW_PROGRAM_ID` to the verified deployed address and enable
+7. Set `SOLANA_ESCROW_PROGRAM_ID` to the verified deployed address and enable
    `WALLET_ESCROW_ENABLED=true`.
 
 The program emits deposit, finalization, settlement, and refund events. Public
