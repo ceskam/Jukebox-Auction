@@ -22,7 +22,7 @@ for required_file in "$authority" "$program_keypair" "$repo_root/target/idl/adbi
   fi
 done
 
-if ! solana program show --url devnet "$program_id" >/dev/null 2>&1; then
+if ! solana program show --url devnet --keypair "$authority" "$program_id" >/dev/null 2>&1; then
   echo "Escrow program $program_id is not deployed on devnet." >&2
   exit 1
 fi

@@ -36,6 +36,8 @@ echo "Escrow program: $program_id"
 solana program deploy \
   --url devnet \
   --keypair "$authority" \
+  --fee-payer "$authority" \
+  --upgrade-authority "$authority" \
   --program-id "$program_keypair" \
   "$program_binary"
-solana program show --url devnet "$program_id"
+solana program show --url devnet --keypair "$authority" "$program_id"

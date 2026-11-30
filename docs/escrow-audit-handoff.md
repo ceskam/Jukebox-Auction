@@ -7,6 +7,23 @@ is `BU88k21vqv6ah3An5Pfs9ePDJ8nREJT7VuKqskGV4raB`. It must not be treated as a
 mainnet release until its key custody, reproducible build, audit, devnet test
 evidence, and low-value mainnet canary are complete.
 
+## Devnet verification
+
+The candidate was deployed to Solana devnet on November 30, 2026:
+
+- program: `BU88k21vqv6ah3An5Pfs9ePDJ8nREJT7VuKqskGV4raB`;
+- program-data account: `2g874xw7ntPZZ6YFvtn53wxYcyMGMT7KkknqKtjwss99`;
+- upgrade authority: `2j7bQjCC899Fbf1Du1aNaobMmWYvXw84ChBw2cdeugt6`;
+- deployment slot: `528117206`; and
+- deployed data length: 366,152 bytes.
+
+`scripts/test-escrow-devnet.sh` passed against that deployment. The test creates
+two independently signed wallet bids, pays the highest wallet bid to a devnet
+treasury, returns the losing escrow through the permissionless refund path, and
+also verifies a mixed card/wallet outcome where the wallet escrow is returned.
+Production remains gated by `WALLET_ESCROW_ENABLED=false` until the independent
+audit, mainnet deployment verification, and low-value canary are complete.
+
 ## Intended invariant
 
 For every wallet-funded auction bid, exactly one terminal result is permitted:
@@ -30,7 +47,9 @@ than the deposited amount, reuse a settled escrow, or accept a different mint.
 - `apps/web/app/api/bid/route.ts`
 - `database/winner-only-auctions.sql`
 - `scripts/test-escrow-local.sh`
+- `scripts/test-escrow-devnet.sh`
 - `apps/web/tests/escrow-local-validator.cjs`
+- `apps/web/tests/escrow-devnet.cjs`
 
 The review must include the mixed card/wallet winner-selection boundary. Card
 authorizations are off-chain and the configured Solana authority finalizes the
