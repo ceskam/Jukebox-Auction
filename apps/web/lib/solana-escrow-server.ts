@@ -208,6 +208,41 @@ export async function getAuctionEscrowState(sequence: number) {
   };
 }
 
+export async function getBidEscrowState(escrowPda: string) {
+  const { connection, programId } = escrowConfig();
+  const bid = new PublicKey(escrowPda);
+  const info = await connection.getAccountInfo(bid, "confirmed");
+  if (!info) return undefined;
+  if (!info.owner.equals(programId)) throw new Error("Escrow bid account is not owned by the configured program.");
+  const data = Buffer.from(info.data);
+  if (data.length < 90) throw new Error("Escrow bid account is malformed.");
+  return {
+    address: bid.toBase58(),
+    auction: new PublicKey(data.subarray(8, 40)).toBase58(),
+    bidder: new PublicKey(data.subarray(40, 72)).toBase58(),
+    amount: data.readBigUInt64LE(72),
+    nonce: data.readBigUInt64LE(80),
+    status: data[88],
+  };
+}
+
+export async function verifyRefundClaim({ escrowPda, wallet, signature }: { escrowPda: string; wallet: string; signature: string }) {
+  const { connection } = escrowConfig();
+  const [transaction, bidState] = await Promise.all([
+    connection.getTransaction(signature, { commitment: "confirmed", maxSupportedTransactionVersion: 0 }),
+    getBidEscrowState(escrowPda),
+  ]);
+  if (!transaction || transaction.meta?.err) throw new Error("Refund transaction is not confirmed.");
+  const bid = new PublicKey(escrowPda);
+  if (!transaction.transaction.message.staticAccountKeys.some((key) => key.equals(bid))) {
+    throw new Error("Refund receipt does not include this escrow account.");
+  }
+  if (!bidState || bidState.status !== 2 || bidState.bidder !== wallet) {
+    throw new Error("Escrow is not refunded to this wallet.");
+  }
+  return bidState;
+}
+
 export async function settleWalletEscrowBid({ sequence, escrowPda, bidderWallet, payTreasury }: { sequence: number; escrowPda: string; bidderWallet: string; payTreasury: boolean }) {
   const { connection, programId, authority, mint, treasuryWallet } = escrowConfig();
   const [configPda] = PublicKey.findProgramAddressSync([Buffer.from("config")], programId);

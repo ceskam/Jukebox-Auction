@@ -4,7 +4,7 @@ use anchor_spl::{
     token::{self, CloseAccount, Mint, Token, TokenAccount, Transfer},
 };
 
-declare_id!("4uGLaaP4KGHMPHya2YuakkrbnuaGMvo37N88nZCrEFyA");
+declare_id!("BU88k21vqv6ah3An5Pfs9ePDJ8nREJT7VuKqskGV4raB");
 
 const BID_DEPOSITED: u8 = 0;
 const BID_SETTLED: u8 = 1;
@@ -12,6 +12,10 @@ const BID_REFUNDED: u8 = 2;
 const WINNER_NONE: u8 = 0;
 const WINNER_WALLET: u8 = 1;
 const WINNER_CARD: u8 = 2;
+// If the settlement service cannot finalize an auction, bidders must still
+// have a bounded path to recover their escrow. A two-hour grace period gives
+// normal settlement retries ample time while preventing indefinite custody.
+const EMERGENCY_REFUND_DELAY_SECONDS: i64 = 2 * 60 * 60;
 
 #[program]
 pub mod adbidcoin_escrow {
@@ -226,6 +230,85 @@ pub mod adbidcoin_escrow {
         });
         Ok(())
     }
+
+    pub fn claim_refund(ctx: Context<ClaimRefund>) -> Result<()> {
+        require!(
+            ctx.accounts.bid.status == BID_DEPOSITED,
+            EscrowError::BidAlreadySettled
+        );
+
+        let emergency = !ctx.accounts.auction.finalized;
+        if !emergency {
+            let is_winner = ctx.accounts.auction.winner_kind == WINNER_WALLET
+                && ctx.accounts.auction.winning_bid == ctx.accounts.bid.key();
+            require!(!is_winner, EscrowError::WinningBidCannotBeRefunded);
+        } else {
+            let refund_available_at = ctx
+                .accounts
+                .auction
+                .closes_at
+                .checked_add(EMERGENCY_REFUND_DELAY_SECONDS)
+                .ok_or(EscrowError::MathOverflow)?;
+            require!(
+                Clock::get()?.unix_timestamp >= refund_available_at,
+                EscrowError::RefundDelayNotElapsed
+            );
+            // The first emergency refund atomically aborts the stale auction.
+            // This prevents the authority from later selecting a wallet winner
+            // after one or more bidders have already recovered their deposits.
+            ctx.accounts.auction.finalized = true;
+            ctx.accounts.auction.winner_kind = WINNER_NONE;
+            ctx.accounts.auction.winning_bid = Pubkey::default();
+            emit!(AuctionFinalized {
+                auction: ctx.accounts.auction.key(),
+                winner_kind: WINNER_NONE,
+                winning_bid: Pubkey::default()
+            });
+        }
+
+        let auction_key = ctx.accounts.bid.auction;
+        let bidder_key = ctx.accounts.bid.bidder;
+        let nonce = ctx.accounts.bid.nonce.to_le_bytes();
+        let bump = [ctx.accounts.bid.bump];
+        let signer_seeds: &[&[u8]] = &[
+            b"bid",
+            auction_key.as_ref(),
+            bidder_key.as_ref(),
+            &nonce,
+            &bump,
+        ];
+        token::transfer(
+            CpiContext::new_with_signer(
+                ctx.accounts.token_program.to_account_info(),
+                Transfer {
+                    from: ctx.accounts.vault.to_account_info(),
+                    to: ctx.accounts.destination.to_account_info(),
+                    authority: ctx.accounts.bid.to_account_info(),
+                },
+                &[signer_seeds],
+            ),
+            ctx.accounts.bid.amount,
+        )?;
+        token::close_account(CpiContext::new_with_signer(
+            ctx.accounts.token_program.to_account_info(),
+            CloseAccount {
+                account: ctx.accounts.vault.to_account_info(),
+                destination: ctx.accounts.bidder.to_account_info(),
+                authority: ctx.accounts.bid.to_account_info(),
+            },
+            &[signer_seeds],
+        ))?;
+        ctx.accounts.bid.status = BID_REFUNDED;
+        emit!(BidRefunded {
+            auction: ctx.accounts.auction.key(),
+            bid: ctx.accounts.bid.key(),
+            bidder: bidder_key,
+            amount: ctx.accounts.bid.amount,
+            emergency,
+            caller: ctx.accounts.caller.key()
+        });
+        Ok(())
+    }
 }
 
 #[derive(Accounts)]
@@ -313,6 +396,31 @@ pub struct SettleBid<'info> {
     pub token_program: Program<'info, Token>,
 }
 
+#[derive(Accounts)]
+pub struct ClaimRefund<'info> {
+    pub caller: Signer<'info>,
+    #[account(seeds = [b"config"], bump = config.bump)]
+    pub config: Account<'info, Config>,
+    #[account(mut, seeds = [b"auction", &auction.sequence.to_le_bytes()], bump = auction.bump)]
+    pub auction: Account<'info, AuctionEscrow>,
+    #[account(mut, has_one = auction, seeds = [b"bid", auction.key().as_ref(), bid.bidder.as_ref(), &bid.nonce.to_le_bytes()], bump = bid.bump)]
+    pub bid: Account<'info, BidEscrow>,
+    /// CHECK: Receives rent from the closed vault and is pinned to bid.bidder.
+    #[account(mut, address = bid.bidder)]
+    pub bidder: UncheckedAccount<'info>,
+    #[account(mut, associated_token::mint = usdc_mint, associated_token::authority = bid)]
+    pub vault: Account<'info, TokenAccount>,
+    #[account(
+        mut,
+        constraint = destination.owner == bid.bidder @ EscrowError::InvalidDestination,
+        constraint = destination.mint == config.usdc_mint @ EscrowError::InvalidDestination
+    )]
+    pub destination: Account<'info, TokenAccount>,
+    #[account(address = config.usdc_mint)]
+    pub usdc_mint: Account<'info, Mint>,
+    pub token_program: Program<'info, Token>,
+}
+
 #[account]
 #[derive(InitSpace)]
 pub struct Config {
@@ -380,6 +488,16 @@ pub struct BidSettled {
     pub paid_to_treasury: bool,
 }
 
+#[event]
+pub struct BidRefunded {
+    pub auction: Pubkey,
+    pub bid: Pubkey,
+    pub bidder: Pubkey,
+    pub amount: u64,
+    pub emergency: bool,
+    pub caller: Pubkey,
+}
+
 #[error_code]
 pub enum EscrowError {
     #[msg("The bid amount must be positive.")]
@@ -400,6 +518,10 @@ pub enum EscrowError {
     BidAlreadySettled,
     #[msg("The settlement destination is invalid.")]
     InvalidDestination,
+    #[msg("The winning wallet bid cannot be refunded.")]
+    WinningBidCannotBeRefunded,
+    #[msg("The emergency refund delay has not elapsed.")]
+    RefundDelayNotElapsed,
     #[msg("Arithmetic overflow.")]
     MathOverflow,
 }

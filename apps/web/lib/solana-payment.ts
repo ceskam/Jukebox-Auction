@@ -121,7 +121,7 @@ export async function depositUsdcBidEscrow({ amountUsdc, wallet, auctionId }: { 
     keys: [
       { pubkey: bidder, isSigner: true, isWritable: true },
       { pubkey: configPda, isSigner: false, isWritable: false },
-      { pubkey: auctionPda, isSigner: false, isWritable: false },
+      { pubkey: auctionPda, isSigner: false, isWritable: true },
       { pubkey: escrowPda, isSigner: false, isWritable: true },
       { pubkey: source, isSigner: false, isWritable: true },
       { pubkey: vault, isSigner: false, isWritable: true },
@@ -140,6 +140,54 @@ export async function depositUsdcBidEscrow({ amountUsdc, wallet, auctionId }: { 
     auctionPda: auctionPda.toBase58(),
     sequence: Number(prepared.sequence),
   };
+}
+
+export async function claimUsdcBidRefund({
+  wallet,
+  programId: programAddress,
+  sequence,
+  escrowPda: escrowAddress,
+}: {
+  wallet: string;
+  programId: string;
+  sequence: number;
+  escrowPda: string;
+}) {
+  const rpcUrl = getRequiredPublicEnv("NEXT_PUBLIC_SOLANA_RPC_URL");
+  const mint = new PublicKey(getRequiredPublicEnv("NEXT_PUBLIC_USDC_MINT_ADDRESS"));
+  const bidder = new PublicKey(wallet);
+  const programId = new PublicKey(programAddress);
+  const escrowPda = new PublicKey(escrowAddress);
+  const auctionPda = PublicKey.findProgramAddressSync(
+    [new TextEncoder().encode("auction"), u64(BigInt(sequence))],
+    programId
+  )[0];
+  const configPda = PublicKey.findProgramAddressSync(
+    [new TextEncoder().encode("config")],
+    programId
+  )[0];
+  const vault = getAssociatedTokenAddressSync(mint, escrowPda, true);
+  const destination = getAssociatedTokenAddressSync(mint, bidder);
+  const connection = new Connection(rpcUrl, "confirmed");
+  if (!(await connection.getAccountInfo(destination, "confirmed"))) {
+    throw new Error("The connected wallet no longer has its USDC token account. Recreate it before claiming the refund.");
+  }
+  const instruction = new TransactionInstruction({
+    programId,
+    keys: [
+      { pubkey: bidder, isSigner: true, isWritable: false },
+      { pubkey: configPda, isSigner: false, isWritable: false },
+      { pubkey: auctionPda, isSigner: false, isWritable: true },
+      { pubkey: escrowPda, isSigner: false, isWritable: true },
+      { pubkey: bidder, isSigner: false, isWritable: true },
+      { pubkey: vault, isSigner: false, isWritable: true },
+      { pubkey: destination, isSigner: false, isWritable: true },
+      { pubkey: mint, isSigner: false, isWritable: false },
+      { pubkey: TOKEN_PROGRAM_ID, isSigner: false, isWritable: false },
+    ],
+    data: Buffer.from(await anchorDiscriminator("claim_refund")),
+  });
+  return sendPhantomTransaction(new Transaction().add(instruction), bidder, connection);
 }
 
 export async function sendUsdcPayment({

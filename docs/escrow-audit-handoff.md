@@ -1,0 +1,102 @@
+# AdBidCoin escrow audit handoff
+
+## Release status
+
+Wallet escrow bidding remains disabled in production. The candidate program ID
+is `BU88k21vqv6ah3An5Pfs9ePDJ8nREJT7VuKqskGV4raB`. It must not be treated as a
+mainnet release until its key custody, reproducible build, audit, devnet test
+evidence, and low-value mainnet canary are complete.
+
+## Intended invariant
+
+For every wallet-funded auction bid, exactly one terminal result is permitted:
+
+- the winning wallet bid transfers its full deposited USDC amount to the
+  configured treasury token account; or
+- a losing wallet bid returns its full deposited USDC amount to the token
+  account owned by the original bidder.
+
+No instruction may redirect a refund, refund a wallet-funded winner, pay more
+than the deposited amount, reuse a settled escrow, or accept a different mint.
+
+## Components in scope
+
+- `programs/adbidcoin_escrow/src/lib.rs`
+- `apps/web/lib/solana-payment.ts`
+- `apps/web/lib/solana-escrow-server.ts`
+- `apps/web/lib/settlements.ts`
+- `apps/web/lib/auction.ts`
+- `apps/web/app/api/bid/prepare/route.ts`
+- `apps/web/app/api/bid/route.ts`
+- `database/winner-only-auctions.sql`
+- `scripts/test-escrow-local.sh`
+- `apps/web/tests/escrow-local-validator.cjs`
+
+The review must include the mixed card/wallet winner-selection boundary. Card
+authorizations are off-chain and the configured Solana authority finalizes the
+on-chain auction as wallet-winner, card-winner, or no-winner.
+
+## Settlement and recovery design
+
+The normal settlement worker finalizes an auction, sends a wallet winner to the
+treasury, refunds every losing wallet escrow, and releases losing card holds.
+It uses database and processor/on-chain idempotency checks before marking the
+auction settled.
+
+The `claim_refund` instruction provides a fallback that does not require the
+configured settlement authority:
+
+- after finalization, any signer may trigger a losing refund;
+- a wallet-funded winner can never use the refund instruction;
+- if finalization never occurs, the first refund claim two hours after the
+  on-chain close time atomically aborts the auction with no wallet winner, and
+  any signer may then trigger the remaining refunds;
+- the destination token account must be owned by the original bidder and use
+  the configured mint; and
+- rent from the closed escrow vault is returned to the original bidder.
+
+The web settlement worker reconciles a fallback refund from the bid account's
+terminal on-chain status before selecting or capturing a winner.
+
+## Required adversarial review
+
+At minimum, attempt:
+
+- config initialization/front-running and authority substitution;
+- fake mints, token accounts, auctions, bid PDAs, nonces, and destinations;
+- deposits at or after close and finalization before close;
+- incorrect highest-wallet-winner selection and mixed card/wallet ordering;
+- winner refund, double settlement, double refund, and replayed receipts;
+- emergency refund immediately before/after the timeout;
+- settlement worker crashes between chain transactions and database updates;
+- missing bidder associated token accounts and hostile third-party callers;
+- integer overflow, precision mismatch, and USDC decimal assumptions;
+- compromised authority and upgrade-authority blast radius; and
+- RPC reorg, delayed confirmation, dropped transaction, and retry behavior.
+
+## Existing automated evidence
+
+Run:
+
+```bash
+anchor build --no-idl
+anchor run test
+cd apps/web && npm run build
+```
+
+The local-validator suite covers wallet-winner treasury payment, automatic
+loser refunds, permissionless losing refunds, rejection of winner refunds,
+card-winner wallet refunds, invalid destination and invalid winner rejection,
+duplicate settlement rejection, and premature emergency-refund rejection.
+
+## Required release evidence
+
+- audit report and resolved findings;
+- devnet program address and transaction set for every release-check scenario;
+- reproducible build hash matched to the deployed program;
+- recorded program and upgrade authorities;
+- production RPC and monitoring/alerting configuration;
+- low-value mainnet canary receipts proving one winner payment and all losing
+  refunds; and
+- confirmation that `WALLET_ESCROW_ENABLED` remained `false` until all prior
+  evidence was reviewed.

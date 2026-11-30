@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { getStoredWallet, subscribeToWallet } from "./WalletConnect";
 import { getMinimumBidUsdc, OPENING_BID_USDC } from "./lib/bid-rules";
-import { depositUsdcBidEscrow } from "./lib/solana-payment";
+import { claimUsdcBidRefund, depositUsdcBidEscrow } from "./lib/solana-payment";
 import { getSolscanTransactionUrl } from "./lib/solscan";
 import { trackVerifiedBid } from "./lib/campaign-tracking";
 
@@ -23,6 +23,15 @@ type PendingPayment = {
   escrowNonce: string;
   auctionPda: string;
   sequence: number;
+};
+
+type RefundRecord = {
+  auction_id: string;
+  amount_usdc: number | string;
+  escrow_pda: string;
+  programId: string;
+  sequence: number;
+  refundable: boolean;
 };
 
 const PENDING_PAYMENT_KEY = "attention-bid-pending-payment";
@@ -45,6 +54,7 @@ export default function BidButton({
   const [messageType, setMessageType] = useState<"info" | "success" | "error">("info");
   const [receiptSignature, setReceiptSignature] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [refunds, setRefunds] = useState<RefundRecord[]>([]);
 
   useEffect(() => {
     setWallet(getStoredWallet());
@@ -71,6 +81,23 @@ export default function BidButton({
       window.localStorage.removeItem(PENDING_PAYMENT_KEY);
     }
   }, [auctionId, wallet]);
+
+  useEffect(() => {
+    if (!wallet || !escrowEnabled) {
+      setRefunds([]);
+      return;
+    }
+    let cancelled = false;
+    fetch("/api/bid/refunds", { cache: "no-store" })
+      .then((response) => response.json())
+      .then((result) => {
+        if (!cancelled && result.success) {
+          setRefunds((result.refunds ?? []).filter((row: RefundRecord) => row.refundable));
+        }
+      })
+      .catch(() => undefined);
+    return () => { cancelled = true; };
+  }, [wallet, escrowEnabled]);
 
   function setStatus(
     nextMessage: string,
@@ -220,6 +247,32 @@ export default function BidButton({
     }
   }
 
+  async function claimRefund(refund: RefundRecord) {
+    setIsSubmitting(true);
+    setStatus("Approve the refund recovery in Phantom...");
+    try {
+      const signature = await claimUsdcBidRefund({
+        wallet,
+        programId: refund.programId,
+        sequence: refund.sequence,
+        escrowPda: refund.escrow_pda,
+      });
+      const response = await fetch("/api/bid/refunds", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ escrowPda: refund.escrow_pda, signature }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || !result.success) throw new Error(result.message ?? "Refund could not be verified.");
+      setRefunds((current) => current.filter((row) => row.escrow_pda !== refund.escrow_pda));
+      setStatus(`${Number(refund.amount_usdc).toFixed(2)} USDC was returned to your wallet.`, "success", signature);
+    } catch (error) {
+      setStatus(getFriendlyBidError(error), "error");
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
   return (
     <section className="bid-card">
       <span className="eyebrow">Place your bid</span>
@@ -291,6 +344,16 @@ export default function BidButton({
           Retry saved payment verification
         </button>
       )}
+      {refunds.map((refund) => (
+        <button
+          key={refund.escrow_pda}
+          className="ghost-button recovery-button"
+          onClick={() => claimRefund(refund)}
+          disabled={isSubmitting}
+        >
+          Recover {Number(refund.amount_usdc).toFixed(2)} USDC losing-bid refund
+        </button>
+      ))}
       {message && (
         <div className={`form-message ${messageType}`} role="status">
           <p>{message}</p>

@@ -27,10 +27,21 @@ for command_name in curl node shasum solana solana-keygen solana-test-validator;
 done
 
 escrow_program="$repo_root/target/deploy/adbidcoin_escrow.so"
+escrow_keypair="$repo_root/target/deploy/adbidcoin_escrow-keypair.json"
 if [[ ! -f "$escrow_program" ]]; then
   echo "Build the escrow program with 'anchor build' before running this test." >&2
   exit 1
 fi
+if [[ ! -f "$escrow_keypair" ]]; then
+  echo "Missing escrow program keypair at $escrow_keypair." >&2
+  exit 1
+fi
+escrow_program_id="$(cd "$repo_root/apps/web" && node -e '
+  const fs = require("fs");
+  const { Keypair } = require("@solana/web3.js");
+  const secret = Uint8Array.from(JSON.parse(fs.readFileSync(process.argv[1], "utf8")));
+  process.stdout.write(Keypair.fromSecretKey(secret).publicKey.toBase58());
+' "$escrow_keypair")"
 
 token_program="$test_root/spl_token.so"
 associated_token_program="$test_root/spl_associated_token_account.so"
@@ -55,7 +66,7 @@ solana-keygen new --no-bip39-passphrase --silent --outfile "$wallet"
 COPYFILE_DISABLE=1 solana-test-validator \
   --reset \
   --ledger "$test_root/ledger" \
-  --bpf-program 4uGLaaP4KGHMPHya2YuakkrbnuaGMvo37N88nZCrEFyA "$escrow_program" \
+  --bpf-program "$escrow_program_id" "$escrow_program" \
   --bpf-program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA "$token_program" \
   --bpf-program ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL "$associated_token_program" \
   --quiet >"$test_root/validator.log" 2>&1 &
@@ -79,5 +90,6 @@ solana airdrop 100 "$wallet" --url http://127.0.0.1:8899 >/dev/null
 
 export ANCHOR_PROVIDER_URL=http://127.0.0.1:8899
 export ANCHOR_WALLET="$wallet"
+export ESCROW_PROGRAM_ID="$escrow_program_id"
 cd "$repo_root/apps/web"
 node --test tests/escrow-local-validator.cjs

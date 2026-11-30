@@ -1,6 +1,6 @@
 import { createSupabaseServerClient } from "./supabase/server";
 import { stripeGet, stripePost } from "./stripe";
-import { finalizeAuctionEscrow, getAuctionEscrowState, settleWalletEscrowBid } from "./solana-escrow-server";
+import { finalizeAuctionEscrow, getAuctionEscrowState, getBidEscrowState, settleWalletEscrowBid } from "./solana-escrow-server";
 
 type BidRow = {
   id: number;
@@ -100,6 +100,7 @@ export async function settleAuction(auctionId: string) {
       .eq("auction_id", auctionId)
       .eq("payment_status", "verified")
       .eq("bid_source", "user")
+      .in("settlement_status", ["reserved", "capture_pending", "captured"])
       .order("effective_bid_usdc", { ascending: false })
       .order("amount_usdc", { ascending: false })
       .order("created_at", { ascending: true })
@@ -124,6 +125,23 @@ export async function settleAuction(auctionId: string) {
       ) {
         throw new Error("The highest on-chain wallet deposit has not reached the database yet; settlement will retry.");
       }
+      // A bidder may use the permissionless fallback refund after finalization,
+      // or the emergency timeout if the worker has been unavailable. Reconcile
+      // that terminal on-chain state before selecting or capturing any winner.
+      let reconciledRefund = false;
+      for (const escrow of walletEscrows ?? []) {
+        if (!["deposited", "settle_pending", "refund_pending"].includes(escrow.status)) continue;
+        const bidState = await getBidEscrowState(escrow.escrow_pda);
+        if (bidState?.status !== 2) continue;
+        await supabase.from("wallet_bid_escrows").update({
+          status: "refunded",
+          failure_reason: "",
+          updated_at: new Date().toISOString(),
+        }).eq("id", escrow.id);
+        await supabase.from("bids").update({ settlement_status: "refunded" }).eq("id", escrow.bid_id);
+        reconciledRefund = true;
+      }
+      if (reconciledRefund) return settleAuction(auctionId);
     }
     let winnerReference = "";
     if (winner?.funding_source === "card_authorization") {

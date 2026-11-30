@@ -66,14 +66,23 @@ public settlement-receipt view. Re-running it is safe.
 3. Create a dedicated program keypair, then run
    `anchor keys sync` so `Anchor.toml` and `declare_id!` match that keypair.
 4. Test initialize, deposit, finalize, winner settlement, loser refund,
-   duplicate settlement rejection, invalid destination rejection, and mixed
-   card/wallet auctions on localnet and devnet.
+   permissionless loser recovery, emergency timeout recovery, duplicate
+   settlement rejection, invalid destination rejection, and mixed card/wallet
+   auctions on localnet and devnet.
 5. Obtain an independent audit. Deploy to mainnet only after findings are fixed.
 6. Fund the dedicated escrow authority with only enough SOL for account creation
    and settlement fees. Store its 64-byte keypair as base64 in the server-only
    `SOLANA_ESCROW_AUTHORITY_SECRET_KEY_BASE64` variable.
 7. Set `SOLANA_ESCROW_PROGRAM_ID` to the verified deployed address and enable
    `WALLET_ESCROW_ENABLED=true`.
+
+The normal worker performs refunds immediately after finalization. As a
+non-custodial fallback, `claim_refund` allows any caller to return a losing bid
+to the original bidder after finalization. If finalization never occurs, the
+same instruction becomes available two hours after the on-chain close time.
+The first emergency claim atomically finalizes the stale auction with no wallet
+winner so a later settlement cannot charge a bidder after recovery has begun.
+It cannot refund a wallet-funded winner or redirect funds to another owner.
 
 The program emits deposit, finalization, settlement, and refund events. Public
 receipts are also available from `/api/settlements/attention-N`.

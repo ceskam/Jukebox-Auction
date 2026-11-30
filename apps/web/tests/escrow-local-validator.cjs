@@ -1,4 +1,5 @@
 const assert = require("node:assert/strict");
+const { createHash } = require("node:crypto");
 const test = require("node:test");
 
 const anchor = require("@coral-xyz/anchor");
@@ -16,9 +17,15 @@ const {
   LAMPORTS_PER_SOL,
   PublicKey,
   SystemProgram,
+  Transaction,
+  TransactionInstruction,
 } = require("@solana/web3.js");
 
-const idl = require("../../../target/idl/adbidcoin_escrow.json");
+const generatedIdl = require("../../../target/idl/adbidcoin_escrow.json");
+const idl = {
+  ...generatedIdl,
+  address: process.env.ESCROW_PROGRAM_ID || generatedIdl.address,
+};
 
 const CONFIG_SEED = Buffer.from("config");
 const AUCTION_SEED = Buffer.from("auction");
@@ -177,6 +184,29 @@ test("wallet winner pays treasury, loser refunds, and card winner refunds wallet
       .rpc();
   }
 
+  async function claimRefund({ auction, depositedBid, destination, caller = provider.wallet.payer }) {
+    const instruction = new TransactionInstruction({
+      programId: program.programId,
+      keys: [
+        { pubkey: caller.publicKey, isSigner: true, isWritable: false },
+        { pubkey: config, isSigner: false, isWritable: false },
+        { pubkey: auction, isSigner: false, isWritable: true },
+        { pubkey: depositedBid.bid, isSigner: false, isWritable: true },
+        { pubkey: depositedBid.bidder.publicKey, isSigner: false, isWritable: true },
+        { pubkey: depositedBid.vault, isSigner: false, isWritable: true },
+        { pubkey: destination, isSigner: false, isWritable: true },
+        { pubkey: mint, isSigner: false, isWritable: false },
+        { pubkey: TOKEN_PROGRAM_ID, isSigner: false, isWritable: false },
+      ],
+      data: createHash("sha256").update("global:claim_refund").digest().subarray(0, 8),
+    });
+    const transaction = new Transaction().add(instruction);
+    return provider.sendAndConfirm(
+      transaction,
+      caller === provider.wallet.payer ? [] : [caller],
+    );
+  }
+
   const walletAuction = await initializeAuction(1);
   const lowBid = await depositBid({
     auction: walletAuction.auction,
@@ -224,11 +254,21 @@ test("wallet winner pays treasury, loser refunds, and card winner refunds wallet
     /InvalidDestination|settlement destination is invalid/i,
   );
 
-  await settle({
+  // Any signer can trigger a losing refund after finalization, but the USDC
+  // destination and reclaimed account rent remain pinned to the bidder.
+  await claimRefund({
     auction: walletAuction.auction,
     depositedBid: lowBid,
     destination: bidderTokenAccounts[0],
   });
+  await assert.rejects(
+    claimRefund({
+      auction: walletAuction.auction,
+      depositedBid: highBid,
+      destination: bidderTokenAccounts[1],
+    }),
+    /WinningBidCannotBeRefunded|winning wallet bid cannot be refunded/i,
+  );
   await settle({
     auction: walletAuction.auction,
     depositedBid: highBid,
@@ -258,6 +298,14 @@ test("wallet winner pays treasury, loser refunds, and card winner refunds wallet
     nonce: 2,
   });
   await waitForChainTime(connection, cardAuction.closesAt);
+  await assert.rejects(
+    claimRefund({
+      auction: cardAuction.auction,
+      depositedBid: cardAuctionBid,
+      destination: bidderTokenAccounts[0],
+    }),
+    /RefundDelayNotElapsed|emergency refund delay has not elapsed/i,
+  );
   await program.methods
     .finalizeAuction(2)
     .accounts({
@@ -267,7 +315,7 @@ test("wallet winner pays treasury, loser refunds, and card winner refunds wallet
       winningBid: SystemProgram.programId,
     })
     .rpc();
-  await settle({
+  await claimRefund({
     auction: cardAuction.auction,
     depositedBid: cardAuctionBid,
     destination: bidderTokenAccounts[0],
