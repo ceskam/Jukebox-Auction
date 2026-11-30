@@ -1,6 +1,7 @@
 import "./globals.css";
 import "./upload.css";
 import type { Metadata } from "next";
+import { Analytics } from "@vercel/analytics/next";
 import EngagementTracker from "../EngagementTracker";
 import MintfunnelTracking from "../MintfunnelTracking";
 import BitmediaTracking from "../BitmediaTracking";
@@ -124,6 +125,7 @@ export default function RootLayout({
         {children}
         <MintfunnelTracking />
         <BitmediaTracking />
+        <Analytics />
       </body>
     </html>
   );

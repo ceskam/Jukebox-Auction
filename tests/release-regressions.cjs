@@ -25,3 +25,18 @@ test("share graphics use ImageResponse-compatible flex layouts", () => {
   assert.match(source, /metric\("Impressions"/);
   assert.match(source, /metric\("Link clicks"/);
 });
+
+test("Art Drops are capped at ten randomized 2.50 USDC opportunities per UTC day", () => {
+  const source = read("apps/web/lib/art-drops.ts");
+  assert.match(source, /return 2\.5;/);
+  assert.match(source, /return 25;/);
+  assert.match(source, /minimum: 1\.5, maximum: 3\.3/);
+  assert.match(source, /\.neq\("status", "cancelled"\)/);
+});
+
+test("X report links include per-block campaign attribution", () => {
+  const source = read("apps/web/lib/reports.ts");
+  assert.match(source, /utm_source/);
+  assert.match(source, /utm_campaign/);
+  assert.match(source, /block_\$\{report\.blockSequence\}/);
+});

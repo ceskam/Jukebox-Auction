@@ -1,4 +1,4 @@
--- AdBidCoin: 2 USDC Art Drops, server-enforced limits, card credit ledger,
+-- AdBidCoin: 2.50 USDC Art Drops, server-enforced limits, card credit ledger,
 -- and per-attention-block performance reports.
 -- Run once in the Supabase SQL editor before deploying the matching web code.
 
@@ -29,7 +29,7 @@ create or replace function public.reserve_art_drop(
   requested_wallet text,
   requested_claimant_hash text,
   requested_session_hash text,
-  requested_daily_limit numeric default 70
+  requested_daily_limit numeric default 25
 )
 returns setof public.art_drops
 language plpgsql
@@ -97,8 +97,8 @@ begin
   from public.art_drops
   where status in ('reserved', 'paid', 'payout_review')
     and coalesce(reserved_at, created_at) >= day_start;
-  if allocated_today + selected_drop.reward_usdc > least(coalesce(requested_daily_limit, 70), 70) then
-    raise exception 'The 70 USDC daily Art Drop budget has been reached. Please return after 00:00 UTC.';
+  if allocated_today + selected_drop.reward_usdc > least(coalesce(requested_daily_limit, 25), 25) then
+    raise exception 'The 25 USDC daily Art Drop budget has been reached. Please return after 00:00 UTC.';
   end if;
 
   update public.art_drops

@@ -91,11 +91,11 @@ function requiredEnv(name: string) {
 }
 
 function getRewardUsdc() {
-  return 2;
+  return 2.5;
 }
 
 function getDailyLimitUsdc() {
-  return 70;
+  return 25;
 }
 
 function getExpiryMinutes() {
@@ -103,10 +103,10 @@ function getExpiryMinutes() {
 }
 
 function getIntervalHours() {
-  // A uniform 30–52.5 minute cadence averages 41.25 minutes, or roughly
-  // 35 opportunities per day, while the database-enforced 70 USDC ceiling
-  // remains the final authority.
-  return { minimum: 0.5, maximum: 0.875 };
+  // A uniform 1.5–3.3 hour cadence averages 2.4 hours. Together with the
+  // strict UTC-day allocation cap, this produces at most ten randomized
+  // 2.50 USDC opportunities per day.
+  return { minimum: 1.5, maximum: 3.3 };
 }
 
 export function isArtDropsEnabled() {
@@ -348,14 +348,16 @@ async function getOpenDrop() {
   return data ?? undefined;
 }
 
-async function getAllocatedLast24Hours() {
+async function getAllocatedToday() {
   const now = new Date();
   const since = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())).toISOString();
   const supabase = createSupabaseServerClient();
   const { data, error } = await supabase
     .from("art_drops")
     .select("reward_usdc")
-    .in("status", ["scheduled", "active", "reserved", "paid", "payout_review"])
+    // Expired opportunities still count toward the ten-drop daily schedule.
+    // An operator-cancelled drop may be replaced later the same UTC day.
+    .neq("status", "cancelled")
     .gte("created_at", since)
     .returns<Array<{ reward_usdc: number | string }>>();
   if (error) throw new Error(`Could not check the Art Drop budget: ${error.message}`);
@@ -365,7 +367,7 @@ async function getAllocatedLast24Hours() {
 async function createDrop(activateNow: boolean) {
   await assertTreasuryReady();
   const rewardUsdc = getRewardUsdc();
-  const allocated = await getAllocatedLast24Hours();
+  const allocated = await getAllocatedToday();
   if (allocated + rewardUsdc > getDailyLimitUsdc()) {
     return { success: true, action: "daily-limit" as const };
   }

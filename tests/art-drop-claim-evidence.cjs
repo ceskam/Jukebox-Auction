@@ -71,7 +71,7 @@ const assert = require('node:assert/strict');
     const session = `session-${n}`;
     await db.query(
       `insert into art_drops (public_id,claim_code,code_hash,reward_usdc,status,scheduled_for,expires_at)
-       values ($1,$1,$1,2,'active',now(),now()+interval '1 hour')`,
+       values ($1,$1,$1,2.5,'active',now(),now()+interval '1 hour')`,
       [code]
     );
     await db.query(
@@ -84,7 +84,7 @@ const assert = require('node:assert/strict');
   }
   async function claim(drop, wallet = `wallet-${n}`, claimant = `claimant-${n}`) {
     return db.query(
-      `select * from reserve_art_drop($1,$2,$3,$4,70)`,
+      `select * from reserve_art_drop($1,$2,$3,$4,25)`,
       [drop.code, wallet, claimant, drop.session]
     );
   }
@@ -92,7 +92,7 @@ const assert = require('node:assert/strict');
   const valid = await seed();
   const won = (await claim(valid)).rows[0];
   assert.equal(won.status, 'reserved');
-  assert.equal(won.reward_usdc, '2.00');
+  assert.equal(won.reward_usdc, '2.50');
   assert.equal(won.claim_engagement.version, 2);
   assert.equal(won.claim_engagement.click_required, false);
   assert.equal(won.claim_engagement.session_hash, valid.session);
@@ -118,12 +118,12 @@ const assert = require('node:assert/strict');
   await db.exec(`
     insert into art_drops
       (public_id,claim_code,code_hash,reward_usdc,status,scheduled_for,reserved_at,claim_wallet,claimant_hash,engagement_session_hash)
-    select 'budget-'||g, 'budget-'||g, 'budget-'||g, 2, 'reserved', now(), now(),
+    select 'budget-'||g, 'budget-'||g, 'budget-'||g, 2.5, 'reserved', now(), now(),
            'budget-wallet-'||g, 'budget-claimant-'||g, 'budget-session-'||g
-    from generate_series(1,34) g
+    from generate_series(1,9) g
   `);
   const capped = await seed();
-  await assert.rejects(claim(capped), /70 USDC daily/);
+  await assert.rejects(claim(capped), /25 USDC daily/);
 
   const user = '00000000-0000-0000-0000-000000000001';
   await db.query(`insert into auth.users values ($1)`, [user]);
@@ -164,7 +164,7 @@ const assert = require('node:assert/strict');
   const authorization = (await db.query(
     `insert into card_bid_authorizations
       (user_id,auction_id,amount_usd,fee_usd,bid_value_usdc,status)
-     values ($1,'attention-test',4,0,4,'pending') returning id`,
+     values ($1,'attention-test',5,0,5,'pending') returning id`,
     [user]
   )).rows[0].id;
   const cardBidId = (await db.query(

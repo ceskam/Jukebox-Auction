@@ -72,8 +72,8 @@ manual reconciliation to avoid duplicates.
 
 ## 5. Verification checklist
 
-1. Art Drops pay exactly 2 USDC.
-2. The 36th same-day claim is rejected after 35 paid/reserved rewards.
+1. Art Drops pay exactly 2.50 USDC.
+2. An eleventh same-day opportunity is not created and claims stop at the strict 25 USDC UTC-day cap.
 3. The same wallet, engagement session, or claimant risk fingerprint cannot win
    again for rolling 24 hours.
 4. Five active minutes are required and no link click is required.

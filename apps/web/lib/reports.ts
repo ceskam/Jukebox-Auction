@@ -113,7 +113,14 @@ async function generateReport(sequence: number) {
 function reportCaption(report: AttentionBlockReport) {
   const ctr = report.clickThroughRate === null ? "CTR unavailable" : `${report.clickThroughRate.toFixed(1)}% CTR`;
   const appearance = report.isRepeat ? "repeat appearance" : "new auction win";
-  return `📊 AdBidCoin block #${report.blockSequence}: ${report.title} — ${report.impressions} impressions, ${report.linkClicks} clicks, ${ctr} (${appearance}). Bid for the current block: https://adbidcoin.com/#auction`;
+  const title = report.title.length > 60 ? `${report.title.slice(0, 57)}...` : report.title;
+  const campaignUrl = new URL("https://adbidcoin.com/");
+  campaignUrl.searchParams.set("utm_source", "x");
+  campaignUrl.searchParams.set("utm_medium", "organic_social");
+  campaignUrl.searchParams.set("utm_campaign", "attention_report");
+  campaignUrl.searchParams.set("utm_content", `block_${report.blockSequence}`);
+  campaignUrl.hash = "auction";
+  return `📊 AdBidCoin block #${report.blockSequence}: ${title}\n${report.impressions} impressions · ${report.linkClicks} clicks · ${ctr} · ${appearance}\nBid in the current auction: ${campaignUrl.toString()}`;
 }
 
 function minimumXReportSequence() {

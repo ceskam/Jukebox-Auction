@@ -92,7 +92,7 @@ database and Stripe state have been compared.
 - Wallet winner transfers to treasury; wallet losers return to their owners.
 - Settlement and refund signatures appear in the public receipt endpoint.
 - A signed-in winning card bidder can edit the attention block.
-- Art Drops still enforce 2 USDC rewards, a 70 USDC UTC-day cap, rolling 24-hour
+- Art Drops still enforce 2.50 USDC rewards, a 25 USDC UTC-day cap, rolling 24-hour
   eligibility, five minutes of active viewing, and no click requirement.
 
 ## Rollback
