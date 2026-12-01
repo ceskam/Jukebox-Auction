@@ -54,6 +54,13 @@ returned. Vercel has the program address, a server-only mainnet RPC secret, and
 the dedicated settlement authority secret. The settlement key was transferred
 without displaying it, and temporary transfer material was removed.
 
+The mainnet config PDA `49WU8vvJTPq35HrXG97btC9CdGypLt52LxD9KjD6TFdd`
+was initialized and read back successfully in transaction
+`5Zt6CLpjrA39TMWwxpYYshqDz5xEjGoUAtSm1b7Xcuc1Vhw6M8e57aeQRhERNNkiAYPejiiMepRic6Xessy5VnRj`.
+It fixes the settlement authority to
+`6o9De7zZx2nwA8mHouEhBbb4QGbNhPEFbk9nDwwwchX`, the mint to mainnet USDC, and
+the treasury token account to `Acu4hgWMSp2LsQs4KWBC4apPQriWcutz6xSJAu1kttEk`.
+
 ## Mainnet key custody
 
 The mainnet release uses separate program-upgrade and settlement authorities:
