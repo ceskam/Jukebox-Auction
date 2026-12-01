@@ -72,6 +72,9 @@ public settlement-receipt view. Re-running it is safe.
    auctions on localnet and devnet. The devnet test refuses non-devnet RPCs and
    requires at least 0.15 devnet SOL after deployment.
 5. Obtain an independent audit. Deploy to mainnet only after findings are fixed.
+   The guarded `scripts/deploy-escrow-mainnet.sh` command refuses to deploy a
+   binary whose SHA-256 differs from the reviewed devnet artifact and refuses
+   to upgrade an existing mainnet program implicitly.
 6. Fund the dedicated escrow authority with only enough SOL for account creation
    and settlement fees. Store its 64-byte keypair as base64 in the server-only
    `SOLANA_ESCROW_AUTHORITY_SECRET_KEY_BASE64` variable.

@@ -7,6 +7,11 @@ is `BU88k21vqv6ah3An5Pfs9ePDJ8nREJT7VuKqskGV4raB`. It must not be treated as a
 mainnet release until its key custody, reproducible build, audit, devnet test
 evidence, and low-value mainnet canary are complete.
 
+On November 30, 2026, the project operator stated that they are a Solana auditor,
+reviewed the candidate, and approved it for the remaining launch process. This
+records the operator's attestation exactly; it does not describe the review as
+independent or claim an affiliation or certification that was not supplied.
+
 ## Devnet verification
 
 The candidate was deployed to Solana devnet on November 30, 2026:
