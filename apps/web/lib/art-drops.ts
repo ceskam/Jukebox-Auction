@@ -122,7 +122,10 @@ function getTreasuryKeypair() {
 }
 
 async function getTreasuryBalances() {
-  const rpcUrl = process.env.SOLANA_RPC_URL ?? process.env.NEXT_PUBLIC_SOLANA_RPC_URL;
+  const rpcUrl =
+    process.env.SOLANA_PRIVATE_RPC_URL ??
+    process.env.SOLANA_RPC_URL ??
+    process.env.NEXT_PUBLIC_SOLANA_RPC_URL;
   const mintAddress = process.env.USDC_MINT_ADDRESS ?? process.env.NEXT_PUBLIC_USDC_MINT_ADDRESS;
   if (!rpcUrl || !mintAddress) {
     throw new Error("The server-side Solana RPC and USDC mint are required.");
@@ -476,7 +479,10 @@ export async function reconcileArtDrop(id: string) {
     throw new Error("No transaction was submitted. Keep this row for audit review; do not retry automatically.");
   }
 
-  const rpcUrl = process.env.SOLANA_RPC_URL ?? process.env.NEXT_PUBLIC_SOLANA_RPC_URL;
+  const rpcUrl =
+    process.env.SOLANA_PRIVATE_RPC_URL ??
+    process.env.SOLANA_RPC_URL ??
+    process.env.NEXT_PUBLIC_SOLANA_RPC_URL;
   if (!rpcUrl) throw new Error("The server-side Solana RPC is required.");
   const connection = new Connection(rpcUrl, "confirmed");
   const statuses = await connection.getSignatureStatuses([drop.payout_signature], {
@@ -521,7 +527,10 @@ export async function runArtDropScheduler() {
 }
 
 async function sendRewardUsdc(recipientAddress: string, amountUsdc: number) {
-  const rpcUrl = process.env.SOLANA_RPC_URL ?? process.env.NEXT_PUBLIC_SOLANA_RPC_URL;
+  const rpcUrl =
+    process.env.SOLANA_PRIVATE_RPC_URL ??
+    process.env.SOLANA_RPC_URL ??
+    process.env.NEXT_PUBLIC_SOLANA_RPC_URL;
   const mintAddress = process.env.USDC_MINT_ADDRESS ?? process.env.NEXT_PUBLIC_USDC_MINT_ADDRESS;
   if (!rpcUrl || !mintAddress) {
     throw new Error("The server-side Solana RPC and USDC mint are required.");

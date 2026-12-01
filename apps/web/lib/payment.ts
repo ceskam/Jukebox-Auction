@@ -30,7 +30,11 @@ function isDemoPaymentsEnabled() {
 }
 
 function getSolanaRpcUrl() {
-  return process.env.SOLANA_RPC_URL ?? process.env.NEXT_PUBLIC_SOLANA_RPC_URL;
+  return (
+    process.env.SOLANA_PRIVATE_RPC_URL ??
+    process.env.SOLANA_RPC_URL ??
+    process.env.NEXT_PUBLIC_SOLANA_RPC_URL
+  );
 }
 
 function getUsdcMintAddress() {

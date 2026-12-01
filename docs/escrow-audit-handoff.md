@@ -3,9 +3,10 @@
 ## Release status
 
 Wallet escrow bidding remains disabled in production. The candidate program ID
-is `zz6dE77gtt9mGu5XsUhF6k1MbWK4JHL2h56u6CaSAd1`. It must not be treated as a
-mainnet release until its key custody, reproducible build, audit, devnet test
-evidence, and low-value mainnet canary are complete.
+is `zz6dE77gtt9mGu5XsUhF6k1MbWK4JHL2h56u6CaSAd1`. The verified program is now
+deployed on mainnet, but the web release remains protected by
+`SOLANA_ESCROW_RELEASE_ENABLED=false` until its low-value mainnet canary is
+complete.
 
 On November 30, 2026, the project operator stated that they are a Solana auditor,
 reviewed the candidate, and approved it for the remaining launch process. This
@@ -31,8 +32,27 @@ byte-for-byte identical. Both have SHA-256 digest
 two independently signed wallet bids, pays the highest wallet bid to a devnet
 treasury, returns the losing escrow through the permissionless refund path, and
 also verifies a mixed card/wallet outcome where the wallet escrow is returned.
-Production remains gated by `WALLET_ESCROW_ENABLED=false` until the independent
-audit, mainnet deployment verification, and low-value canary are complete.
+Production remains gated by `SOLANA_ESCROW_RELEASE_ENABLED=false` until the
+low-value mainnet canary is complete and its receipts are reviewed.
+
+## Mainnet deployment verification
+
+The reviewed binary was deployed to Solana mainnet on November 30, 2026:
+
+- program: `zz6dE77gtt9mGu5XsUhF6k1MbWK4JHL2h56u6CaSAd1`;
+- program-data account: `6sB8V7mMLiwaicuYrAvaFf6Y7Ls1mdThLoLC7yf3Wyw8`;
+- upgrade authority: `D89aKdQY5uqxYG6cXCcJaifw5wCwD2BLNyvndqsQnBdR`;
+- deployment transaction: `4ktAfDaAvnt4isW148tb9QcmB4v43NxWSEUH4dBH8YCirGSov1s5c4QNSntXsfNq1m3xL89AjVdypcQB8QErgx4K`;
+- deployment slot: `475975533`; and
+- deployed data length: 366,152 bytes.
+
+The program dumped independently through Helius and PublicNode matches the
+release build with SHA-256 digest
+`4c5248eb806049c55938ffd0932634db4447d69ae9980cfa546ea392a99e9e78`.
+The temporary deployment buffer was closed after verification and its rent was
+returned. Vercel has the program address, a server-only mainnet RPC secret, and
+the dedicated settlement authority secret. The settlement key was transferred
+without displaying it, and temporary transfer material was removed.
 
 ## Mainnet key custody
 
@@ -141,5 +161,5 @@ duplicate settlement rejection, and premature emergency-refund rejection.
 - production RPC and monitoring/alerting configuration;
 - low-value mainnet canary receipts proving one winner payment and all losing
   refunds; and
-- confirmation that `WALLET_ESCROW_ENABLED` remained `false` until all prior
-  evidence was reviewed.
+- confirmation that `SOLANA_ESCROW_RELEASE_ENABLED` remained `false` until the
+  mainnet canary evidence was reviewed.

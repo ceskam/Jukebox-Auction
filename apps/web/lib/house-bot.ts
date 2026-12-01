@@ -149,7 +149,10 @@ async function markReservationFailed(id: number, reason: string) {
 }
 
 async function sendHouseUsdcPayment(keypair: Keypair) {
-  const rpcUrl = process.env.SOLANA_RPC_URL ?? process.env.NEXT_PUBLIC_SOLANA_RPC_URL;
+  const rpcUrl =
+    process.env.SOLANA_PRIVATE_RPC_URL ??
+    process.env.SOLANA_RPC_URL ??
+    process.env.NEXT_PUBLIC_SOLANA_RPC_URL;
   const mintAddress = process.env.USDC_MINT_ADDRESS ?? process.env.NEXT_PUBLIC_USDC_MINT_ADDRESS;
   const treasuryAddress =
     process.env.TREASURY_WALLET_ADDRESS ??

@@ -35,7 +35,14 @@ function i64(value: bigint) {
 function escrowConfig() {
   if (process.env.WINNER_ONLY_AUCTIONS_ENABLED !== "true") throw new Error("Winner-only auctions are not enabled.");
   if (process.env.WALLET_ESCROW_ENABLED !== "true") throw new Error("Wallet escrow bidding is not enabled.");
-  const rpcUrl = process.env.SOLANA_RPC_URL ?? process.env.NEXT_PUBLIC_SOLANA_RPC_URL ?? "";
+  if (process.env.SOLANA_ESCROW_RELEASE_ENABLED !== "true") {
+    throw new Error("Wallet escrow release is awaiting the production canary.");
+  }
+  const rpcUrl =
+    process.env.SOLANA_PRIVATE_RPC_URL ??
+    process.env.SOLANA_RPC_URL ??
+    process.env.NEXT_PUBLIC_SOLANA_RPC_URL ??
+    "";
   const programAddress = process.env.SOLANA_ESCROW_PROGRAM_ID ?? "";
   const secret = process.env.SOLANA_ESCROW_AUTHORITY_SECRET_KEY_BASE64 ?? "";
   const mintAddress = process.env.USDC_MINT_ADDRESS ?? process.env.NEXT_PUBLIC_USDC_MINT_ADDRESS ?? "";
