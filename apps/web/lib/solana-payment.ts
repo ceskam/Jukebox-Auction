@@ -16,7 +16,6 @@ import {
 const USDC_DECIMALS = 6;
 const LAMPORTS_PER_USDC = 10 ** USDC_DECIMALS;
 const PUBLIC_SOLANA_CONFIG = {
-  NEXT_PUBLIC_SOLANA_RPC_URL: "https://api.mainnet-beta.solana.com",
   NEXT_PUBLIC_USDC_MINT_ADDRESS: process.env.NEXT_PUBLIC_USDC_MINT_ADDRESS,
   NEXT_PUBLIC_TREASURY_WALLET_ADDRESS: process.env.NEXT_PUBLIC_TREASURY_WALLET_ADDRESS,
 };
@@ -49,6 +48,10 @@ function getProvider(): PhantomProvider {
   return provider;
 }
 
+function getBrowserSolanaRpcUrl() {
+  return new URL("/api/solana-rpc", window.location.origin).toString();
+}
+
 function toUsdcBaseUnits(amountUsdc: number) {
   const baseUnits = Math.round(amountUsdc * LAMPORTS_PER_USDC);
 
@@ -70,6 +73,18 @@ async function anchorDiscriminator(name: string) {
   return new Uint8Array(digest).slice(0, 8);
 }
 
+async function waitForSignature(connection: Connection, signature: string) {
+  const timeoutAt = Date.now() + 75_000;
+  while (Date.now() < timeoutAt) {
+    const { value } = await connection.getSignatureStatuses([signature], { searchTransactionHistory: true });
+    const status = value[0];
+    if (status?.err) throw new Error(`Solana rejected the transaction: ${JSON.stringify(status.err)}`);
+    if (status?.confirmationStatus === "confirmed" || status?.confirmationStatus === "finalized") return;
+    await new Promise((resolve) => setTimeout(resolve, 1_000));
+  }
+  throw new Error("Solana transaction confirmation timeout. Check the saved transaction receipt before trying again.");
+}
+
 async function sendPhantomTransaction(transaction: Transaction, bidderWallet: PublicKey, connection: Connection) {
   const provider = getProvider();
   const latestBlockhash = await connection.getLatestBlockhash("confirmed");
@@ -77,13 +92,13 @@ async function sendPhantomTransaction(transaction: Transaction, bidderWallet: Pu
   transaction.recentBlockhash = latestBlockhash.blockhash;
   if (provider.signAndSendTransaction) {
     const { signature } = await provider.signAndSendTransaction(transaction);
-    await connection.confirmTransaction({ signature, blockhash: latestBlockhash.blockhash, lastValidBlockHeight: latestBlockhash.lastValidBlockHeight }, "confirmed");
+    await waitForSignature(connection, signature);
     return signature;
   }
   if (!provider.signTransaction) throw new Error("Phantom does not support transaction signing in this browser.");
   const signed = await provider.signTransaction(transaction);
   const signature = await connection.sendRawTransaction(signed.serialize(), { skipPreflight: false });
-  await connection.confirmTransaction({ signature, blockhash: latestBlockhash.blockhash, lastValidBlockHeight: latestBlockhash.lastValidBlockHeight }, "confirmed");
+  await waitForSignature(connection, signature);
   return signature;
 }
 
@@ -96,7 +111,7 @@ export async function depositUsdcBidEscrow({ amountUsdc, wallet, auctionId }: { 
   const prepared = await preparedResponse.json();
   if (!preparedResponse.ok || !prepared.success) throw new Error(prepared.message ?? "Wallet escrow is not ready.");
 
-  const rpcUrl = getRequiredPublicEnv("NEXT_PUBLIC_SOLANA_RPC_URL");
+  const rpcUrl = getBrowserSolanaRpcUrl();
   const mint = new PublicKey(getRequiredPublicEnv("NEXT_PUBLIC_USDC_MINT_ADDRESS"));
   const bidder = new PublicKey(wallet);
   const programId = new PublicKey(String(prepared.programId));
@@ -153,7 +168,7 @@ export async function claimUsdcBidRefund({
   sequence: number;
   escrowPda: string;
 }) {
-  const rpcUrl = getRequiredPublicEnv("NEXT_PUBLIC_SOLANA_RPC_URL");
+  const rpcUrl = getBrowserSolanaRpcUrl();
   const mint = new PublicKey(getRequiredPublicEnv("NEXT_PUBLIC_USDC_MINT_ADDRESS"));
   const bidder = new PublicKey(wallet);
   const programId = new PublicKey(programAddress);
@@ -197,7 +212,7 @@ export async function sendUsdcPayment({
   amountUsdc: number;
   wallet: string;
 }) {
-  const rpcUrl = getRequiredPublicEnv("NEXT_PUBLIC_SOLANA_RPC_URL");
+  const rpcUrl = getBrowserSolanaRpcUrl();
   const usdcMint = new PublicKey(getRequiredPublicEnv("NEXT_PUBLIC_USDC_MINT_ADDRESS"));
   const treasuryWallet = new PublicKey(getRequiredPublicEnv("NEXT_PUBLIC_TREASURY_WALLET_ADDRESS"));
   const bidderWallet = new PublicKey(wallet);
@@ -243,14 +258,7 @@ export async function sendUsdcPayment({
 
   if (provider.signAndSendTransaction) {
     const { signature } = await provider.signAndSendTransaction(transaction);
-    await connection.confirmTransaction(
-      {
-        signature,
-        blockhash: latestBlockhash.blockhash,
-        lastValidBlockHeight: latestBlockhash.lastValidBlockHeight,
-      },
-      "confirmed"
-    );
+    await waitForSignature(connection, signature);
     return signature;
   }
 
@@ -263,14 +271,7 @@ export async function sendUsdcPayment({
     skipPreflight: false,
   });
 
-  await connection.confirmTransaction(
-    {
-      signature,
-      blockhash: latestBlockhash.blockhash,
-      lastValidBlockHeight: latestBlockhash.lastValidBlockHeight,
-    },
-    "confirmed"
-  );
+  await waitForSignature(connection, signature);
 
   return signature;
 }
