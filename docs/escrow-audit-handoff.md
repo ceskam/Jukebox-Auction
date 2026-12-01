@@ -3,7 +3,7 @@
 ## Release status
 
 Wallet escrow bidding remains disabled in production. The candidate program ID
-is `BU88k21vqv6ah3An5Pfs9ePDJ8nREJT7VuKqskGV4raB`. It must not be treated as a
+is `zz6dE77gtt9mGu5XsUhF6k1MbWK4JHL2h56u6CaSAd1`. It must not be treated as a
 mainnet release until its key custody, reproducible build, audit, devnet test
 evidence, and low-value mainnet canary are complete.
 
@@ -16,15 +16,16 @@ independent or claim an affiliation or certification that was not supplied.
 
 The candidate was deployed to Solana devnet on November 30, 2026:
 
-- program: `BU88k21vqv6ah3An5Pfs9ePDJ8nREJT7VuKqskGV4raB`;
-- program-data account: `2g874xw7ntPZZ6YFvtn53wxYcyMGMT7KkknqKtjwss99`;
+- program: `zz6dE77gtt9mGu5XsUhF6k1MbWK4JHL2h56u6CaSAd1`;
+- program-data account: `6sB8V7mMLiwaicuYrAvaFf6Y7Ls1mdThLoLC7yf3Wyw8`;
 - upgrade authority: `2j7bQjCC899Fbf1Du1aNaobMmWYvXw84ChBw2cdeugt6`;
-- deployment slot: `528117206`; and
+- deployment transaction: `4uMMqAuqJ4RxSMd7QVhMaypfrUB42WKJn5ovvFohXJfHRBGTfAT9H6deRZC2BjHsDbzES2t3ge9tQrTGKWzDwYtD`;
+- deployment slot: `528124485`; and
 - deployed data length: 366,152 bytes.
 
 The program dumped from devnet and the local `anchor build --no-idl` output are
 byte-for-byte identical. Both have SHA-256 digest
-`ffa870f58fc556419ea8c439153b44603a720732ace10d052b9c67d15ffd6c78`.
+`4c5248eb806049c55938ffd0932634db4447d69ae9980cfa546ea392a99e9e78`.
 
 `scripts/test-escrow-devnet.sh` passed against that deployment. The test creates
 two independently signed wallet bids, pays the highest wallet bid to a devnet
@@ -32,6 +33,20 @@ treasury, returns the losing escrow through the permissionless refund path, and
 also verifies a mixed card/wallet outcome where the wallet escrow is returned.
 Production remains gated by `WALLET_ESCROW_ENABLED=false` until the independent
 audit, mainnet deployment verification, and low-value canary are complete.
+
+## Mainnet key custody
+
+The mainnet release uses separate program-upgrade and settlement authorities:
+
+- program upgrade authority: `D89aKdQY5uqxYG6cXCcJaifw5wCwD2BLNyvndqsQnBdR`;
+- settlement authority: `6o9De7zZx2nwA8mHouEhBbb4QGbNhPEFbk9nDwwwchX`; and
+- program address: `zz6dE77gtt9mGu5XsUhF6k1MbWK4JHL2h56u6CaSAd1`.
+
+The three corresponding keypair files were archived together in an encrypted,
+owner-readable backup. A restore test confirmed that the archive contains
+exactly those three keypair files. The temporary local password note was removed
+after the operator confirmed that its recovery password was saved separately.
+No secret-key material is committed to Git or recorded in this document.
 
 ## Intended invariant
 

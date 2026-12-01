@@ -6,7 +6,7 @@ resolution = true
 skip-lint = false
 
 [programs.localnet]
-adbidcoin_escrow = "BU88k21vqv6ah3An5Pfs9ePDJ8nREJT7VuKqskGV4raB"
+adbidcoin_escrow = "zz6dE77gtt9mGu5XsUhF6k1MbWK4JHL2h56u6CaSAd1"
 
 [provider]
 cluster = "Localnet"

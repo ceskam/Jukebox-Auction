@@ -4,7 +4,7 @@ use anchor_spl::{
     token::{self, CloseAccount, Mint, Token, TokenAccount, Transfer},
 };
 
-declare_id!("BU88k21vqv6ah3An5Pfs9ePDJ8nREJT7VuKqskGV4raB");
+declare_id!("zz6dE77gtt9mGu5XsUhF6k1MbWK4JHL2h56u6CaSAd1");
 
 const BID_DEPOSITED: u8 = 0;
 const BID_SETTLED: u8 = 1;

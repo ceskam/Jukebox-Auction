@@ -12,7 +12,7 @@ upgrade_authority="${MAINNET_UPGRADE_AUTHORITY_KEYPAIR:-$repo_root/target/deploy
 program_keypair="${ESCROW_PROGRAM_KEYPAIR:-$repo_root/target/deploy/adbidcoin_escrow-keypair.json}"
 buffer_keypair="${MAINNET_BUFFER_KEYPAIR:-$repo_root/target/deploy/mainnet-buffer.json}"
 program_binary="$repo_root/target/deploy/adbidcoin_escrow.so"
-expected_sha256="ffa870f58fc556419ea8c439153b44603a720732ace10d052b9c67d15ffd6c78"
+expected_sha256="4c5248eb806049c55938ffd0932634db4447d69ae9980cfa546ea392a99e9e78"
 
 for command_name in anchor solana solana-keygen shasum awk; do
   if ! command -v "$command_name" >/dev/null 2>&1; then

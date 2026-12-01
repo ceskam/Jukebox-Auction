@@ -5,6 +5,7 @@ set -euo pipefail
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 authority="${DEVNET_AUTHORITY_KEYPAIR:-$repo_root/target/deploy/devnet-authority.json}"
 program_keypair="${ESCROW_PROGRAM_KEYPAIR:-$repo_root/target/deploy/adbidcoin_escrow-keypair.json}"
+buffer_keypair="${DEVNET_BUFFER_KEYPAIR:-$repo_root/target/deploy/devnet-buffer.json}"
 program_binary="$repo_root/target/deploy/adbidcoin_escrow.so"
 
 for command_name in anchor solana; do
@@ -13,6 +14,11 @@ for command_name in anchor solana; do
     exit 1
   fi
 done
+
+if [[ ! -f "$buffer_keypair" ]]; then
+  solana-keygen new --no-bip39-passphrase --silent --outfile "$buffer_keypair" >/dev/null
+  chmod 600 "$buffer_keypair"
+fi
 
 for required_file in "$authority" "$program_keypair"; do
   if [[ ! -f "$required_file" ]]; then
@@ -29,7 +35,9 @@ if ! grep -q "$program_id" "$repo_root/Anchor.toml" || \
 fi
 
 cd "$repo_root"
-anchor build --no-idl
+if [[ "${DEVNET_SKIP_BUILD:-false}" != "true" ]]; then
+  anchor build --no-idl
+fi
 balance="$(solana balance --url devnet --keypair "$authority")"
 echo "Devnet deploy authority: $(solana address --keypair "$authority") ($balance)"
 echo "Escrow program: $program_id"
@@ -38,6 +46,7 @@ solana program deploy \
   --keypair "$authority" \
   --fee-payer "$authority" \
   --upgrade-authority "$authority" \
+  --buffer "$buffer_keypair" \
   --program-id "$program_keypair" \
   "$program_binary"
 solana program show --url devnet --keypair "$authority" "$program_id"
