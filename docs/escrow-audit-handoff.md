@@ -5,8 +5,13 @@
 The candidate program ID is
 `zz6dE77gtt9mGu5XsUhF6k1MbWK4JHL2h56u6CaSAd1`. The verified program is
 deployed on mainnet. Its low-value mainnet canary passed on November 30, 2026;
-the production web release may be enabled only with the exact program, config,
-authority, mint, and treasury identities recorded below.
+the production web release was enabled later that day with the exact program,
+config, authority, mint, and treasury identities recorded below. Vercel
+production deployment `GPMxqjXswoFRpJzhUVC6xtFB7j16` reached `Ready`, was
+assigned to `adbidcoin.com`, and was checked through both its immutable
+deployment URL and the custom domain. The live page exposed all four wallet-bid
+presets without an escrow-configuration warning. No real user bid was placed as
+part of that release check.
 
 On November 30, 2026, the project operator stated that they are a Solana auditor,
 reviewed the candidate, and approved it for the remaining launch process. This
@@ -32,8 +37,10 @@ byte-for-byte identical. Both have SHA-256 digest
 two independently signed wallet bids, pays the highest wallet bid to a devnet
 treasury, returns the losing escrow through the permissionless refund path, and
 also verifies a mixed card/wallet outcome where the wallet escrow is returned.
-Production remains gated by `SOLANA_ESCROW_RELEASE_ENABLED=false` until the
-low-value mainnet canary is complete and its receipts are reviewed.
+Production remained gated by `SOLANA_ESCROW_RELEASE_ENABLED=false` until the
+low-value mainnet canary was complete and its receipts were reviewed. After
+that review, `SOLANA_ESCROW_RELEASE_ENABLED` and `WALLET_ESCROW_ENABLED` were
+enabled only for Production and the production deployment was rebuilt.
 
 ## Mainnet deployment verification
 
