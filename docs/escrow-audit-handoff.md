@@ -2,11 +2,11 @@
 
 ## Release status
 
-Wallet escrow bidding remains disabled in production. The candidate program ID
-is `zz6dE77gtt9mGu5XsUhF6k1MbWK4JHL2h56u6CaSAd1`. The verified program is now
-deployed on mainnet, but the web release remains protected by
-`SOLANA_ESCROW_RELEASE_ENABLED=false` until its low-value mainnet canary is
-complete.
+The candidate program ID is
+`zz6dE77gtt9mGu5XsUhF6k1MbWK4JHL2h56u6CaSAd1`. The verified program is
+deployed on mainnet. Its low-value mainnet canary passed on November 30, 2026;
+the production web release may be enabled only with the exact program, config,
+authority, mint, and treasury identities recorded below.
 
 On November 30, 2026, the project operator stated that they are a Solana auditor,
 reviewed the candidate, and approved it for the remaining launch process. This
@@ -61,6 +61,33 @@ It fixes the settlement authority to
 `6o9De7zZx2nwA8mHouEhBbb4QGbNhPEFbk9nDwwwchX`, the mint to mainnet USDC, and
 the treasury token account to `Acu4hgWMSp2LsQs4KWBC4apPQriWcutz6xSJAu1kttEk`.
 
+## Low-value mainnet canary
+
+The guarded `scripts/canary-escrow-mainnet.cjs` test passed against the deployed
+mainnet program on November 30, 2026. It used a dedicated 0.01 USDC losing bid
+and a dedicated 0.02 USDC winning bid in auction escrow
+`BMZCP3tpoitU2ts4r16XBNTP5G8q3358h7vQ76yzuiuk`.
+
+- low-bid deposit: `3RvBNZgCAoUDBP1esdyR7tzH59w84QQtybTGWNagHJ3VpzU9NUUTHL1BmQW1WbpGL91jP76bbdWwpxRKmwY6PGrv`;
+- high-bid deposit: `4ex5gG5e3kmCCCDmArYonDYm26N5d5Eog7fHi4uoySMFC3Mpws6JyiDdDz58kwAqnWp9z4vMXnKwBBzRuFxmPh2Y`;
+- finalization: `5XVZfBonvPcxk4qC2fFLMZEVhcQxNkLXFrExyUcCM2YCd6iYbQGa6CifWvyyKEuSmcEz6KE4MEEDFfz3ZDitGvwo`;
+- losing-bid refund: `3YgTKqHaNjhxZizrmQ47hcecE1MaphbJ5Q7Yqe7KCKNy2Wj9UrmYLNjAFgTLyhXtDQEyAVLmzBRmKG1MDxaAyDS3`;
+- winning-bid settlement: `2Egv4gaRVSpTgEkrTesPhQLBRDEa8iFJNwB7iCbXB7AAgpPsYhYn7MWoKX6cU9bxfYn6N5GZPZGCsVVrWeALtBEb`.
+
+The test read back the following invariants before returning the refunded test
+funds to the configured treasury:
+
+- the loser received exactly 10,000 base units (0.01 USDC);
+- the winner retained zero USDC from the funded canary amount;
+- the treasury increased by exactly 20,000 base units (0.02 USDC);
+- the auction selected the high wallet bid as its wallet-funded winner;
+- the losing bid status was `refunded`; and
+- the winning bid status was `settled`.
+
+The canary used the same immutable mainnet identities and settlement authority
+configured for production. Its bidder keypairs are excluded from Git and stored
+with owner-only filesystem permissions.
+
 ## Mainnet key custody
 
 The mainnet release uses separate program-upgrade and settlement authorities:
@@ -99,6 +126,7 @@ than the deposited amount, reuse a settled escrow, or accept a different mint.
 - `database/winner-only-auctions.sql`
 - `scripts/test-escrow-local.sh`
 - `scripts/test-escrow-devnet.sh`
+- `scripts/canary-escrow-mainnet.cjs`
 - `apps/web/tests/escrow-local-validator.cjs`
 - `apps/web/tests/escrow-devnet.cjs`
 
