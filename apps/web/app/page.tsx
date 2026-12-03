@@ -130,46 +130,68 @@ export default async function HomePage({
   const nextAuction = nextAuctionResult.value;
   const auctionDataDegraded =
     !currentAuctionResult.available || !nextAuctionResult.available;
-  const [
-    displayedAttention,
-    loadedEditorAttention,
-    liveBids,
-    platformMetrics,
-    artDrops,
-    recentReports,
-  ] = await Promise.all([
-    loadOptional<Awaited<ReturnType<typeof getLatestWinnerAttentionContent>>>(
-      "latest winning attention content",
-      getLatestWinnerAttentionContent,
-      undefined
-    ),
-    authenticatedWallet && authenticatedWallet === currentAuction.winner
-      ? loadOptional<Awaited<ReturnType<typeof getAttentionContentForAuction>>>(
-          "winner attention editor content",
-          () => getAttentionContentForAuction(currentAuction.id),
-          undefined
-        )
-      : Promise.resolve(undefined),
-    loadOptional<Awaited<ReturnType<typeof getBidHistory>>>(
-      "live bids",
-      () => getBidHistory(nextAuction.id, 6),
-      []
-    ),
-    loadOptional(
-      "platform metrics",
-      getPlatformMetrics,
-      EMPTY_PLATFORM_METRICS
-    ),
-    loadOptional("Art Drops", getPublicArtDrops, {
-      active: undefined,
-      recent: [],
-    }),
-    loadOptional(
-      "attention block reports",
-      () => getRecentAttentionBlockReports(3),
-      []
-    ),
-  ]);
+  let displayedAttention: Awaited<
+    ReturnType<typeof getLatestWinnerAttentionContent>
+  >;
+  let loadedEditorAttention: Awaited<
+    ReturnType<typeof getAttentionContentForAuction>
+  >;
+  let liveBids: Awaited<ReturnType<typeof getBidHistory>>;
+  let platformMetrics: PlatformMetrics;
+  let artDrops: Awaited<ReturnType<typeof getPublicArtDrops>>;
+  let recentReports: Awaited<ReturnType<typeof getRecentAttentionBlockReports>>;
+
+  if (auctionDataDegraded) {
+    displayedAttention = undefined;
+    loadedEditorAttention = undefined;
+    liveBids = [];
+    platformMetrics = EMPTY_PLATFORM_METRICS;
+    artDrops = { active: undefined, recent: [] };
+    recentReports = [];
+  } else {
+    [
+      displayedAttention,
+      loadedEditorAttention,
+      liveBids,
+      platformMetrics,
+      artDrops,
+      recentReports,
+    ] = await Promise.all([
+      loadOptional<Awaited<ReturnType<typeof getLatestWinnerAttentionContent>>>(
+        "latest winning attention content",
+        getLatestWinnerAttentionContent,
+        undefined
+      ),
+      authenticatedWallet && authenticatedWallet === currentAuction.winner
+        ? loadOptional<
+            Awaited<ReturnType<typeof getAttentionContentForAuction>>
+          >(
+            "winner attention editor content",
+            () => getAttentionContentForAuction(currentAuction.id),
+            undefined
+          )
+        : Promise.resolve(undefined),
+      loadOptional<Awaited<ReturnType<typeof getBidHistory>>>(
+        "live bids",
+        () => getBidHistory(nextAuction.id, 6),
+        []
+      ),
+      loadOptional(
+        "platform metrics",
+        getPlatformMetrics,
+        EMPTY_PLATFORM_METRICS
+      ),
+      loadOptional("Art Drops", getPublicArtDrops, {
+        active: undefined,
+        recent: [],
+      }),
+      loadOptional(
+        "attention block reports",
+        () => getRecentAttentionBlockReports(3),
+        []
+      ),
+    ]);
+  }
   const isRepostedWinner = Boolean(
     displayedAttention && displayedAttention.auctionId !== currentAuction.id
   );
