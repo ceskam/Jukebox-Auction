@@ -5,7 +5,7 @@ import { getAttentionContent } from "../../../../lib/attention";
 import { checkRateLimit, rateLimitResponse } from "../../../../lib/rate-limit";
 import { isSameOriginRequest } from "../../../../lib/security";
 import { getArtDropClaimIdentity } from "../../../../lib/engagement";
-import { getCurrentAuction } from "../../../../lib/auction";
+import { getCurrentAuctionReadOnly } from "../../../../lib/auction";
 
 export const runtime = "nodejs";
 
@@ -34,7 +34,7 @@ export async function POST(request: Request) {
     if (!/^attention-\d+$/.test(auctionId)) {
       return NextResponse.json({ error: "Invalid auction ID." }, { status: 400 });
     }
-    const currentAuction = await getCurrentAuction();
+    const currentAuction = await getCurrentAuctionReadOnly();
     if (auctionId !== currentAuction.id) {
       return NextResponse.json({ error: "That attention block is not live." }, { status: 409 });
     }

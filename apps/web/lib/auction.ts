@@ -43,6 +43,26 @@ export interface Bid {
   createdAt: string;
 }
 
+function emptyAuction(sequence: number): Auction {
+  const startsAt = getAuctionStartTime(sequence);
+  return {
+    id: getAuctionIdFromSequence(sequence),
+    sequence,
+    highestBid: 0,
+    highestEffectiveBid: 0,
+    leadingBidMultiplier: 1,
+    leadingQuietBalance: 0,
+    winner: null,
+    isHouseBid: false,
+    houseBidAmount: 0,
+    housePaymentSignature: null,
+    houseActivatesAt: Number.POSITIVE_INFINITY,
+    startsAt,
+    endsAt: getAuctionEndTime(sequence),
+    status: getAuctionStatus(sequence),
+  };
+}
+
 function getAuctionNumber(offset = 0) {
   const now = Date.now();
   const currentSequence =
@@ -197,8 +217,13 @@ async function getHighestBidBySource(
   return data ?? undefined;
 }
 
-export async function getAuctionBySequence(sequence: number): Promise<Auction> {
-  const auctionId = await ensureAuction(sequence);
+async function loadAuctionBySequence(
+  sequence: number,
+  createIfMissing: boolean
+): Promise<Auction> {
+  const auctionId = createIfMissing
+    ? await ensureAuction(sequence)
+    : getAuctionIdFromSequence(sequence);
   const highestUserBid = await getHighestBidBySource(
     auctionId,
     "user",
@@ -208,24 +233,22 @@ export async function getAuctionBySequence(sequence: number): Promise<Auction> {
   const highestEffectiveBid = Number(
     highestUserBid?.effective_bid_usdc ?? 0
   );
-  const startsAt = getAuctionStartTime(sequence);
-
   return {
-    id: auctionId,
-    sequence,
+    ...emptyAuction(sequence),
     highestBid: highestBidAmount,
     highestEffectiveBid,
     leadingBidMultiplier: Number(highestUserBid?.bid_multiplier ?? 1),
     leadingQuietBalance: Number(highestUserBid?.quiet_balance ?? 0),
     winner: highestUserBid?.wallet ?? null,
-    isHouseBid: false,
-    houseBidAmount: 0,
-    housePaymentSignature: null,
-    houseActivatesAt: Number.POSITIVE_INFINITY,
-    startsAt,
-    endsAt: getAuctionEndTime(sequence),
-    status: getAuctionStatus(sequence),
   };
+}
+
+export function getAuctionBySequence(sequence: number): Promise<Auction> {
+  return loadAuctionBySequence(sequence, true);
+}
+
+export function getAuctionBySequenceReadOnly(sequence: number): Promise<Auction> {
+  return loadAuctionBySequence(sequence, false);
 }
 
 export function getAuctionById(auctionId: string): Promise<Auction> {
@@ -245,6 +268,30 @@ export function getCurrentAuction(): Promise<Auction> {
 
 export function getNextAuction(): Promise<Auction> {
   return getAuctionBySequence(getAuctionNumber(1));
+}
+
+export function getCurrentAuctionReadOnly(): Promise<Auction> {
+  return getAuctionBySequenceReadOnly(getAuctionNumber());
+}
+
+export function getNextAuctionReadOnly(): Promise<Auction> {
+  return getAuctionBySequenceReadOnly(getAuctionNumber(1));
+}
+
+export function getCurrentAuctionFallback(): Auction {
+  return emptyAuction(getAuctionNumber());
+}
+
+export function getNextAuctionFallback(): Auction {
+  return emptyAuction(getAuctionNumber(1));
+}
+
+export async function ensureActiveAuctionSchedule() {
+  const currentSequence = getAuctionNumber();
+  await Promise.all([
+    ensureAuction(currentSequence),
+    ensureAuction(currentSequence + 1),
+  ]);
 }
 
 export async function getBidHistory(auctionId: string, limit = 8): Promise<Bid[]> {

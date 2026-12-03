@@ -1,4 +1,5 @@
 import { createSupabaseServerClient } from "./supabase/server";
+import { ensureActiveAuctionSchedule } from "./auction";
 import { stripeGet, stripePost } from "./stripe";
 import { finalizeAuctionEscrow, getAuctionEscrowState, getBidEscrowState, settleWalletEscrowBid } from "./solana-escrow-server";
 
@@ -208,6 +209,7 @@ export async function settleAuction(auctionId: string) {
 }
 
 export async function runAuctionSettlementScheduler() {
+  await ensureActiveAuctionSchedule();
   const supabase = createSupabaseServerClient();
   // Bidding for an attention block closes when that block starts. Give
   // confirmed wallet deposits and signed Stripe webhooks a short period to

@@ -17,8 +17,10 @@ import CardBidAccount from "../CardBidAccount";
 import { getMinimumBidUsdc } from "../lib/bid-rules";
 import {
   getBidHistory,
-  getCurrentAuction,
-  getNextAuction,
+  getCurrentAuctionFallback,
+  getCurrentAuctionReadOnly,
+  getNextAuctionFallback,
+  getNextAuctionReadOnly,
 } from "../lib/auction";
 import {
   getAttentionContentForAuction,
@@ -53,10 +55,42 @@ async function loadOptional<T>(
   fallback: T
 ) {
   try {
-    return await loader();
+    return await withTimeout(loader(), label);
   } catch (error) {
     console.warn(`Could not load ${label}: ${getErrorMessage(error)}`);
     return fallback;
+  }
+}
+
+const HOMEPAGE_DATA_TIMEOUT_MS = 3_500;
+
+async function withTimeout<T>(promise: Promise<T>, label: string) {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(
+          () => reject(new Error(`${label} timed out.`)),
+          HOMEPAGE_DATA_TIMEOUT_MS
+        );
+      }),
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+async function loadAuctionSnapshot<T>(
+  label: string,
+  loader: () => Promise<T>,
+  fallback: T
+) {
+  try {
+    return { value: await withTimeout(loader(), label), available: true };
+  } catch (error) {
+    console.warn(`Could not load ${label}: ${getErrorMessage(error)}`);
+    return { value: fallback, available: false };
   }
 }
 
@@ -80,52 +114,69 @@ export default async function HomePage({
   const authenticatedWallet = getWalletFromSessionToken(
     cookieStore.get(WALLET_SESSION_COOKIE)?.value
   );
-  const currentAuction = await getCurrentAuction();
-  const nextAuction = await getNextAuction();
-  const displayedAttention = await loadOptional<
-    Awaited<ReturnType<typeof getLatestWinnerAttentionContent>>
-  >(
-    "latest winning attention content",
-    getLatestWinnerAttentionContent,
-    undefined
-  );
-  const isRepostedWinner = Boolean(
-    displayedAttention && displayedAttention.auctionId !== currentAuction.id
-  );
-  const loadedEditorAttention =
+  const [currentAuctionResult, nextAuctionResult] = await Promise.all([
+    loadAuctionSnapshot(
+      "current auction",
+      getCurrentAuctionReadOnly,
+      getCurrentAuctionFallback()
+    ),
+    loadAuctionSnapshot(
+      "next auction",
+      getNextAuctionReadOnly,
+      getNextAuctionFallback()
+    ),
+  ]);
+  const currentAuction = currentAuctionResult.value;
+  const nextAuction = nextAuctionResult.value;
+  const auctionDataDegraded =
+    !currentAuctionResult.available || !nextAuctionResult.available;
+  const [
+    displayedAttention,
+    loadedEditorAttention,
+    liveBids,
+    platformMetrics,
+    artDrops,
+    recentReports,
+  ] = await Promise.all([
+    loadOptional<Awaited<ReturnType<typeof getLatestWinnerAttentionContent>>>(
+      "latest winning attention content",
+      getLatestWinnerAttentionContent,
+      undefined
+    ),
     authenticatedWallet && authenticatedWallet === currentAuction.winner
-      ? await loadOptional<
-          Awaited<ReturnType<typeof getAttentionContentForAuction>>
-        >(
+      ? loadOptional<Awaited<ReturnType<typeof getAttentionContentForAuction>>>(
           "winner attention editor content",
           () => getAttentionContentForAuction(currentAuction.id),
           undefined
         )
-      : undefined;
+      : Promise.resolve(undefined),
+    loadOptional<Awaited<ReturnType<typeof getBidHistory>>>(
+      "live bids",
+      () => getBidHistory(nextAuction.id, 6),
+      []
+    ),
+    loadOptional(
+      "platform metrics",
+      getPlatformMetrics,
+      EMPTY_PLATFORM_METRICS
+    ),
+    loadOptional("Art Drops", getPublicArtDrops, {
+      active: undefined,
+      recent: [],
+    }),
+    loadOptional(
+      "attention block reports",
+      () => getRecentAttentionBlockReports(3),
+      []
+    ),
+  ]);
+  const isRepostedWinner = Boolean(
+    displayedAttention && displayedAttention.auctionId !== currentAuction.id
+  );
   const editorAttention =
     loadedEditorAttention?.wallet === authenticatedWallet
       ? loadedEditorAttention
       : undefined;
-  const liveBids = await loadOptional<Awaited<ReturnType<typeof getBidHistory>>>(
-    "live bids",
-    () => getBidHistory(nextAuction.id, 6),
-    []
-  );
-  const platformMetrics = await loadOptional(
-    "platform metrics",
-    getPlatformMetrics,
-    EMPTY_PLATFORM_METRICS
-  );
-  const artDrops = await loadOptional(
-    "Art Drops",
-    getPublicArtDrops,
-    { active: undefined, recent: [] }
-  );
-  const recentReports = await loadOptional(
-    "attention block reports",
-    () => getRecentAttentionBlockReports(3),
-    []
-  );
   const walletEscrow = getEscrowAvailability();
   return (
     <main className="page-shell">
@@ -151,6 +202,17 @@ export default async function HomePage({
         </div>
         <WalletConnect />
       </nav>
+
+      {auctionDataDegraded && (
+        <section className="service-notice" role="status" aria-live="polite">
+          <strong>Live auction data is reconnecting.</strong>
+          <span>
+            The public site remains available, but new bids are temporarily
+            paused until the database connection recovers. Refresh in a few
+            minutes.
+          </span>
+        </section>
+      )}
 
       <section className="featured-explainer" aria-labelledby="featured-explainer-title">
         <div>
@@ -315,28 +377,46 @@ export default async function HomePage({
             </div>
           </section>
 
-          <CardBidAccount
-            auctionId={nextAuction.id}
-            minimumBid={getMinimumBidUsdc(nextAuction.highestEffectiveBid, 1)}
-          />
+          {auctionDataDegraded ? (
+            <section
+              className="auction-paused-card"
+              aria-label="Bidding temporarily paused"
+            >
+              <span className="eyebrow">Protected degraded mode</span>
+              <h2>Bidding will resume automatically.</h2>
+              <p>
+                We are preserving the public site while live auction storage
+                reconnects. No card authorization or wallet escrow can be
+                started from this page until verified auction data is available
+                again.
+              </p>
+            </section>
+          ) : (
+            <>
+              <CardBidAccount
+                auctionId={nextAuction.id}
+                minimumBid={getMinimumBidUsdc(nextAuction.highestEffectiveBid, 1)}
+              />
 
-          <BidButton
-            currentHighestEffectiveBid={nextAuction.highestEffectiveBid}
-            auctionId={nextAuction.id}
-            escrowEnabled={walletEscrow.enabled}
-            escrowUnavailableReason={walletEscrow.reason}
-          />
+              <BidButton
+                currentHighestEffectiveBid={nextAuction.highestEffectiveBid}
+                auctionId={nextAuction.id}
+                escrowEnabled={walletEscrow.enabled}
+                escrowUnavailableReason={walletEscrow.reason}
+              />
 
-          <AttentionEditor
-            auctionId={currentAuction.id}
-            winner={currentAuction.winner}
-            initialTitle={editorAttention?.title}
-            initialDescription={editorAttention?.description}
-            initialUrl={editorAttention?.url}
-            initialImageUrl={editorAttention?.imageUrl}
-            initialModerationStatus={editorAttention?.moderationStatus}
-            initialModerationNote={editorAttention?.moderationNote}
-          />
+              <AttentionEditor
+                auctionId={currentAuction.id}
+                winner={currentAuction.winner}
+                initialTitle={editorAttention?.title}
+                initialDescription={editorAttention?.description}
+                initialUrl={editorAttention?.url}
+                initialImageUrl={editorAttention?.imageUrl}
+                initialModerationStatus={editorAttention?.moderationStatus}
+                initialModerationNote={editorAttention?.moderationNote}
+              />
+            </>
+          )}
         </div>
 
         <aside className="side-column">
