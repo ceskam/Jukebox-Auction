@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { getStoredWallet, subscribeToWallet } from "./WalletConnect";
 import { createSupabaseBrowserClient } from "./lib/supabase/client";
+import { getYouTubeEmbedUrl } from "./lib/youtube";
 
 type Props = {
   auctionId: string;
@@ -95,6 +96,7 @@ export default function AttentionEditor({
       ? creditIdentity
       : "";
   const isWinner = Boolean(winner && ownerIdentity);
+  const youtubeEmbedUrl = getYouTubeEmbedUrl(url);
 
   if (!isWinner) {
     return (
@@ -103,7 +105,7 @@ export default function AttentionEditor({
         <h2>Winner controls the live homepage</h2>
         <p>
           The winning wallet or signed-in card bidder for the current block can add the headline,
-          description, image, and link shown in the public attention space.
+          description, image or looping YouTube video, and link shown in the public attention space.
         </p>
         {winner ? (
           <p className="hint">
@@ -181,7 +183,7 @@ export default function AttentionEditor({
           {moderationStatus === "rejected" &&
             "This content was rejected. Edit and submit a new version."}
           {!moderationStatus &&
-            "Submit your title, description, image, and link to publish automatically. " +
+            "Submit your title, description, image or YouTube video, and link to publish automatically. " +
               "An admin can hide or reject it afterward."}
         </p>
         {moderationNote && <p className="hint">Admin note: {moderationNote}</p>}
@@ -219,14 +221,24 @@ export default function AttentionEditor({
         <small>JPG, PNG, WebP, or GIF. Max 5 MB.</small>
       </label>
 
-      {(imagePreviewUrl || imageUrl) && (
+      {youtubeEmbedUrl ? (
+        <div className="upload-preview video-preview">
+          <iframe
+            src={youtubeEmbedUrl}
+            title="YouTube winner post preview"
+            allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+            allowFullScreen
+            referrerPolicy="strict-origin-when-cross-origin"
+          />
+        </div>
+      ) : (imagePreviewUrl || imageUrl) ? (
         <div className="upload-preview">
           <img
             alt="Attention block preview"
             src={imagePreviewUrl || imageUrl}
           />
         </div>
-      )}
+      ) : null}
 
       <label>
         <span>Image URL fallback</span>
@@ -238,12 +250,16 @@ export default function AttentionEditor({
       </label>
 
       <label>
-        <span>Link</span>
+        <span>Link or YouTube URL</span>
         <input
-          placeholder="https://example.com"
+          placeholder="https://youtube.com/watch?v=..."
           value={url}
           onChange={(e) => setUrl(e.target.value)}
         />
+        <small>
+          YouTube watch, Shorts, live, and youtu.be links play muted and repeat on the homepage.
+          Other HTTPS links continue to work as normal.
+        </small>
       </label>
 
       <button className="primary-button" onClick={saveAttention} disabled={isSaving}>

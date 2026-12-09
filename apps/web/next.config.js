@@ -11,7 +11,7 @@ const securityHeaders = [
     "img-src 'self' data: blob: https:",
     "object-src 'none'",
     "script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com https://mintfunnel-cdn.com https://static.bitmediacdn.com",
-    "frame-src https://challenges.cloudflare.com",
+    "frame-src https://challenges.cloudflare.com https://www.youtube.com https://www.youtube-nocookie.com",
     "style-src 'self' 'unsafe-inline'",
     "upgrade-insecure-requests",
   ].join("; ") },

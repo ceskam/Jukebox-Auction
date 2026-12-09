@@ -242,8 +242,8 @@ export default async function HomePage({
           <h2 id="featured-explainer-title">Your post could be featured here!</h2>
           <p>
             Bid in the current AdBidCoin auction for a chance to win a 30-minute attention
-            block showcasing your content, image, and link. The last winning post continues
-            to appear until a new auction winner takes its place.
+            block showcasing your content, image or looping YouTube video, and link. The last
+            winning post continues to appear until a new auction winner takes its place.
           </p>
         </div>
         <div className="featured-explainer-actions">

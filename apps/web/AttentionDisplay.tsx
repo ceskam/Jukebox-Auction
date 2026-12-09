@@ -1,5 +1,6 @@
 import AttentionImage from "./AttentionImage";
 import TrackedAttentionLink from "./TrackedAttentionLink";
+import { getYouTubeEmbedUrl } from "./lib/youtube";
 
 type Props = {
   auctionId: string;
@@ -20,15 +21,29 @@ export default function AttentionDisplay({
   imageUrl,
   isReposted = false,
 }: Props) {
+  const youtubeEmbedUrl = getYouTubeEmbedUrl(url);
+
   return (
     <section className="attention-card">
-      {imageUrl && (
+      {youtubeEmbedUrl ? (
+        <div className="attention-video-shell">
+          <iframe
+            className="attention-video"
+            src={youtubeEmbedUrl}
+            title={title ? `${title} YouTube video` : "Winning AdBidCoin YouTube video"}
+            allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+            allowFullScreen
+            referrerPolicy="strict-origin-when-cross-origin"
+          />
+          <span className="attention-video-note">Playing muted · Loops automatically</span>
+        </div>
+      ) : imageUrl ? (
         <AttentionImage
           className="attention-image"
           src={imageUrl}
           alt={title ? `${title} preview` : "Attention block preview"}
         />
-      )}
+      ) : null}
 
       <div className="attention-copy">
         <span className="eyebrow">
