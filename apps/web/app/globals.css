@@ -590,7 +590,22 @@ textarea:focus {
 }
 
 .featured-attention .attention-card h2 {
-  font-size: clamp(2.4rem, 6vw, 5.8rem);
+  max-width: 14ch;
+  font-size: clamp(2.2rem, 4.5vw, 4.4rem);
+  line-height: 0.96;
+  text-wrap: balance;
+}
+
+.featured-attention .attention-card h2.medium {
+  max-width: 18ch;
+  font-size: clamp(1.9rem, 3.6vw, 3.5rem);
+  line-height: 1;
+}
+
+.featured-attention .attention-card h2.compact {
+  max-width: 24ch;
+  font-size: clamp(1.55rem, 2.7vw, 2.7rem);
+  line-height: 1.08;
 }
 
 .featured-attention .attention-card p {
@@ -700,6 +715,16 @@ textarea:focus {
 
 .attention-copy {
   min-width: 0;
+}
+
+.attention-copy .eyebrow {
+  display: block;
+  margin-bottom: 0.9rem;
+}
+
+.attention-description {
+  max-width: 52ch;
+  white-space: pre-line;
 }
 
 .attention-image {
@@ -1175,6 +1200,206 @@ textarea:focus {
 .review-status-panel p {
   margin: 0;
 }
+
+.winner-studio {
+  padding: clamp(1.2rem, 3vw, 2rem);
+  border-color: rgba(27, 214, 255, 0.48);
+  background:
+    linear-gradient(135deg, rgba(27, 214, 255, 0.08), rgba(255, 46, 213, 0.08)),
+    var(--panel);
+}
+
+.winner-studio > h2 {
+  max-width: 900px;
+  font-size: clamp(2rem, 5vw, 4rem);
+  text-wrap: balance;
+}
+
+.winner-studio-grid {
+  display: grid;
+  grid-template-columns: minmax(280px, 0.8fr) minmax(360px, 1.2fr);
+  gap: 1.25rem;
+  align-items: start;
+}
+
+.winner-studio-form {
+  display: grid;
+  gap: 0.9rem;
+}
+
+.winner-studio-preview {
+  position: sticky;
+  top: 1rem;
+  overflow: hidden;
+  border: 1px solid rgba(27, 214, 255, 0.52);
+  border-radius: 14px;
+  background: #070510;
+  box-shadow: 0 0 34px rgba(27, 214, 255, 0.14);
+}
+
+.winner-preview-media {
+  display: grid;
+  min-height: 300px;
+  aspect-ratio: 16 / 9;
+  place-items: center;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 30% 20%, rgba(27, 214, 255, 0.2), transparent 38%),
+    radial-gradient(circle at 75% 75%, rgba(255, 46, 213, 0.2), transparent 42%),
+    #030208;
+}
+
+.winner-preview-media iframe,
+.winner-preview-media img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  object-fit: cover;
+}
+
+.winner-preview-placeholder {
+  max-width: 20ch;
+  padding: 2rem;
+  color: var(--muted);
+  font-size: 1rem;
+  font-weight: 900;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.winner-preview-copy {
+  display: grid;
+  gap: 0.75rem;
+  padding: clamp(1rem, 3vw, 1.5rem);
+}
+
+.winner-preview-copy h3 {
+  max-width: 18ch;
+  margin: 0;
+  font-size: clamp(1.8rem, 4vw, 3.5rem);
+  line-height: 0.98;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+.winner-preview-copy h3.medium {
+  max-width: 22ch;
+  font-size: clamp(1.6rem, 3vw, 2.7rem);
+}
+
+.winner-preview-copy h3.compact {
+  max-width: 28ch;
+  font-size: clamp(1.35rem, 2.4vw, 2.1rem);
+  line-height: 1.08;
+}
+
+.winner-preview-copy p {
+  max-width: 58ch;
+  margin: 0;
+  white-space: pre-line;
+}
+
+.winner-preview-cta {
+  justify-self: start;
+  padding: 0.75rem 1rem;
+  border-radius: 8px;
+  color: #080513;
+  background: linear-gradient(90deg, var(--pink), var(--yellow));
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
+.referral-challenge {
+  margin: clamp(2rem, 5vw, 4rem) 0;
+  padding: clamp(1.2rem, 3vw, 2rem);
+  border: 1px solid rgba(27, 214, 255, 0.52);
+  border-radius: 16px;
+  background:
+    radial-gradient(circle at 15% 0, rgba(27, 214, 255, 0.14), transparent 35%),
+    linear-gradient(135deg, rgba(255, 46, 213, 0.09), rgba(10, 6, 25, 0.96));
+  box-shadow: 0 0 42px rgba(27, 214, 255, 0.12);
+}
+
+.referral-heading {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 1.5rem;
+  align-items: center;
+}
+
+.referral-heading h2 {
+  max-width: 760px;
+  margin: 0.35rem 0;
+  font-size: clamp(2rem, 5vw, 4.4rem);
+  line-height: 0.95;
+  text-wrap: balance;
+}
+
+.referral-heading p {
+  max-width: 760px;
+  color: var(--muted);
+  line-height: 1.55;
+}
+
+.referral-prizes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(105px, 1fr));
+  gap: 0.55rem;
+}
+
+.referral-prizes > div {
+  display: grid;
+  gap: 0.2rem;
+  padding: 1rem;
+  border: 1px solid rgba(255, 212, 59, 0.35);
+  border-radius: 10px;
+  text-align: center;
+  background: rgba(255, 212, 59, 0.08);
+}
+
+.referral-prizes span { color: var(--yellow); font-weight: 900; text-transform: uppercase; }
+.referral-prizes strong { color: var(--green); font-size: 1.2rem; }
+
+.referral-account-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 1rem;
+  align-items: center;
+  margin: 1.25rem 0;
+  padding: 1rem;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.24);
+}
+
+.referral-account-card > div { display: grid; gap: 0.35rem; }
+.referral-code { color: var(--blue); font-size: clamp(1.35rem, 3vw, 2.2rem); letter-spacing: 0.05em; }
+.referral-account-card small { color: var(--muted); font-size: 0.85rem; }
+.referral-account-actions { justify-items: end; }
+
+.referral-leaderboard {
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  border-radius: 12px;
+}
+
+.referral-leaderboard > div {
+  display: grid;
+  grid-template-columns: 0.45fr 1.4fr 1fr 1fr 0.8fr;
+  gap: 0.75rem;
+  align-items: center;
+  padding: 0.85rem 1rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+}
+
+.referral-leaderboard > div:last-of-type { border-bottom: 0; }
+.referral-leaderboard .referral-table-head { color: var(--muted); font-size: 0.78rem; font-weight: 900; text-transform: uppercase; background: rgba(255, 255, 255, 0.05); }
+.referral-leaderboard .is-you { border-left: 4px solid var(--yellow); background: rgba(255, 212, 59, 0.08); }
+.referral-leaderboard span { display: grid; gap: 0.15rem; }
+.referral-leaderboard small { color: var(--muted); font-size: 0.72rem; }
+.referral-empty { margin: 0; padding: 1.25rem; color: var(--muted); }
+.referral-challenge > .fine-print { margin-bottom: 0; }
 
 .bid-card .primary-button,
 .editor-card .primary-button {
@@ -2150,7 +2375,13 @@ textarea:focus {
   .featured-attention .attention-card,
   .sponsor-spotlight,
   .sponsor-plan-grid,
-  .sponsor-order-card { grid-template-columns: 1fr; }
+  .sponsor-order-card,
+  .winner-studio-grid,
+  .referral-heading,
+  .referral-account-card { grid-template-columns: 1fr; }
+
+  .winner-studio-preview { position: static; }
+  .referral-account-actions { justify-items: stretch; }
 
   .growth-admin-heading,
   .growth-section-heading {
@@ -2270,6 +2501,17 @@ textarea:focus {
   }
 
   .card-quick-bids { grid-template-columns: 1fr 1fr; }
+
+  .referral-prizes { grid-template-columns: 1fr; }
+
+  .referral-leaderboard > div {
+    grid-template-columns: 0.45fr 1.4fr 1fr;
+  }
+
+  .referral-leaderboard > div > :nth-child(4),
+  .referral-leaderboard > div > :nth-child(5) {
+    display: none;
+  }
 
   .stats-grid div:nth-child(2) {
     border-right: 0;

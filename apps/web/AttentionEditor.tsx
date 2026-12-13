@@ -97,28 +97,14 @@ export default function AttentionEditor({
       : "";
   const isWinner = Boolean(winner && ownerIdentity);
   const youtubeEmbedUrl = getYouTubeEmbedUrl(url);
-
-  if (!isWinner) {
-    return (
-      <section className="editor-card muted-card">
-        <span className="eyebrow">Create attention block</span>
-        <h2>Winner controls the live homepage</h2>
-        <p>
-          The winning wallet or signed-in card bidder for the current block can add the headline,
-          description, image or looping YouTube video, and link shown in the public attention space.
-        </p>
-        {winner ? (
-          <p className="hint">
-            Winning bidder: {winner.startsWith("credit:")
-              ? "signed-in card bidder"
-              : `${winner.slice(0, 4)}...${winner.slice(-4)}`}
-          </p>
-        ) : (
-          <p className="hint">No winner has been recorded for this block yet.</p>
-        )}
-      </section>
-    );
-  }
+  const previewTitle = title.trim() || "Your winning headline appears here";
+  const previewDescription = description.trim() ||
+    "Show visitors what you are building, launching, sharing, or inviting them to explore.";
+  const previewTitleClass = previewTitle.length > 60
+    ? "compact"
+    : previewTitle.length > 36
+      ? "medium"
+      : "";
 
   async function saveAttention() {
     setIsSaving(true);
@@ -164,106 +150,127 @@ export default function AttentionEditor({
   }
 
   return (
-    <section className="editor-card">
-      <span className="eyebrow">Create attention block</span>
-      <h2>You won this block</h2>
+    <section className={`editor-card winner-studio ${isWinner ? "is-winner" : "preview-mode"}`}>
+      <span className="eyebrow">Winner creative studio</span>
+      <h2>{isWinner ? "Build your live homepage feature" : "See what you could publish if you win"}</h2>
+      <p>
+        Design a headline, message, media feature, and destination link. The preview is available
+        to everyone; only the authenticated winner can publish it to the homepage.
+      </p>
       <div className="review-status-panel">
         <strong>
-          {moderationStatus
+          {!isWinner
+            ? "Preview mode"
+            : moderationStatus
             ? `Status: ${moderationStatus}`
             : "Status: not submitted"}
         </strong>
         <p>
-          {moderationStatus === "approved" &&
+          {!isWinner && winner && (
+            <>This block belongs to {winner.startsWith("credit:")
+              ? "a signed-in card bidder"
+              : `${winner.slice(0, 4)}...${winner.slice(-4)}`}. Your draft stays in this browser only.</>
+          )}
+          {!isWinner && !winner && "No winner is recorded yet. Use the studio to plan your feature."}
+          {isWinner && moderationStatus === "approved" &&
             "Approved content is live on the homepage."}
-          {moderationStatus === "pending" &&
+          {isWinner && moderationStatus === "pending" &&
             "Your content is waiting for admin review before it goes live."}
-          {moderationStatus === "hidden" &&
+          {isWinner && moderationStatus === "hidden" &&
             "This content is hidden from the homepage."}
-          {moderationStatus === "rejected" &&
+          {isWinner && moderationStatus === "rejected" &&
             "This content was rejected. Edit and submit a new version."}
-          {!moderationStatus &&
+          {isWinner && !moderationStatus &&
             "Submit your title, description, image or YouTube video, and link to publish automatically. " +
               "An admin can hide or reject it afterward."}
         </p>
-        {moderationNote && <p className="hint">Admin note: {moderationNote}</p>}
+        {isWinner && moderationNote && <p className="hint">Admin note: {moderationNote}</p>}
       </div>
 
-      <label>
-        <span>Title</span>
-        <input
-          placeholder="What should everyone see?"
-          maxLength={80}
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-        />
-        <small>{title.length}/80</small>
-      </label>
+      <div className="winner-studio-grid">
+        <div className="winner-studio-form">
+          <label>
+            <span>Headline</span>
+            <input
+              placeholder="What should everyone see?"
+              maxLength={80}
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+            />
+            <small>{title.length}/80 · Short headlines display best.</small>
+          </label>
 
-      <label>
-        <span>Description</span>
-        <textarea
-          placeholder="Add the short message for the public homepage."
-          maxLength={600}
-          value={description}
-          onChange={(e) => setDescription(e.target.value)}
-        />
-        <small>{description.length}/600</small>
-      </label>
+          <label>
+            <span>Description</span>
+            <textarea
+              placeholder="Add a clear message and tell viewers what to do next."
+              maxLength={600}
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+            />
+            <small>{description.length}/600</small>
+          </label>
 
-      <label>
-        <span>Upload image</span>
-        <input
-          accept="image/jpeg,image/png,image/webp,image/gif"
-          type="file"
-          onChange={(e) => setImageFile(e.target.files?.[0] ?? null)}
-        />
-        <small>JPG, PNG, WebP, or GIF. Max 5 MB.</small>
-      </label>
+          <label>
+            <span>Upload image</span>
+            <input
+              accept="image/jpeg,image/png,image/webp,image/gif"
+              type="file"
+              onChange={(e) => setImageFile(e.target.files?.[0] ?? null)}
+            />
+            <small>JPG, PNG, WebP, or GIF. Max 5 MB.</small>
+          </label>
 
-      {youtubeEmbedUrl ? (
-        <div className="upload-preview video-preview">
-          <iframe
-            src={youtubeEmbedUrl}
-            title="YouTube winner post preview"
-            allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
-            allowFullScreen
-            referrerPolicy="strict-origin-when-cross-origin"
-          />
+          <label>
+            <span>Image URL fallback</span>
+            <input
+              placeholder="https://example.com/image.png"
+              value={imageUrl}
+              onChange={(e) => setImageUrl(e.target.value)}
+            />
+          </label>
+
+          <label>
+            <span>Destination or YouTube URL</span>
+            <input
+              placeholder="https://youtube.com/watch?v=..."
+              value={url}
+              onChange={(e) => setUrl(e.target.value)}
+            />
+            <small>
+              YouTube watch, Shorts, live, and youtu.be links play muted and repeat on the homepage.
+              Other HTTPS links become the call-to-action destination.
+            </small>
+          </label>
         </div>
-      ) : (imagePreviewUrl || imageUrl) ? (
-        <div className="upload-preview">
-          <img
-            alt="Attention block preview"
-            src={imagePreviewUrl || imageUrl}
-          />
-        </div>
-      ) : null}
 
-      <label>
-        <span>Image URL fallback</span>
-        <input
-          placeholder="https://example.com/image.png"
-          value={imageUrl}
-          onChange={(e) => setImageUrl(e.target.value)}
-        />
-      </label>
+        <aside className="winner-studio-preview" aria-label="Homepage feature preview">
+          <div className="winner-preview-media">
+            {youtubeEmbedUrl ? (
+              <iframe
+                src={youtubeEmbedUrl}
+                title="YouTube winner post preview"
+                allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+                allowFullScreen
+                referrerPolicy="strict-origin-when-cross-origin"
+              />
+            ) : (imagePreviewUrl || imageUrl) ? (
+              <img alt="Attention block preview" src={imagePreviewUrl || imageUrl} />
+            ) : (
+              <div className="winner-preview-placeholder">Your image or video fills this screen</div>
+            )}
+          </div>
+          <div className="winner-preview-copy">
+            <span className="eyebrow">Live homepage preview</span>
+            <h3 className={previewTitleClass}>{previewTitle}</h3>
+            <p>{previewDescription}</p>
+            <span className="winner-preview-cta">{url ? "Open featured link" : "Your call to action"}</span>
+          </div>
+        </aside>
+      </div>
 
-      <label>
-        <span>Link or YouTube URL</span>
-        <input
-          placeholder="https://youtube.com/watch?v=..."
-          value={url}
-          onChange={(e) => setUrl(e.target.value)}
-        />
-        <small>
-          YouTube watch, Shorts, live, and youtu.be links play muted and repeat on the homepage.
-          Other HTTPS links continue to work as normal.
-        </small>
-      </label>
-
-      <button className="primary-button" onClick={saveAttention} disabled={isSaving}>
-        {isSaving ? "Submitting..." : "Submit attention block"}
+      <button className="primary-button" onClick={saveAttention} disabled={isSaving || !isWinner}>
+        {isSaving ? "Submitting..." : isWinner ? "Publish homepage feature" : "Win a block to publish"}
       </button>
 
       {message && <p className="form-message">{message}</p>}

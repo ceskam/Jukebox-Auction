@@ -19,7 +19,7 @@ export default function ArtDropRulesPage() {
       <article className="legal-card">
         <span className="eyebrow">Beta program</span>
         <h1>AdBidCoin Art Drop Rules</h1>
-        <p className="hint">Last updated November 29, 2026</p>
+        <p className="hint">Last updated December 13, 2026</p>
 
         <h2>How a drop works</h2>
         <p>
@@ -36,7 +36,7 @@ export default function ArtDropRulesPage() {
           <li>Participants must remain active on AdBidCoin for at least five minutes before claiming.</li>
           <li>No sponsored-link or featured-post click is required.</li>
           <li>Participants must be at least 18 and legally eligible in their location.</li>
-          <li>Each reward is 2.50 USDC. At most ten randomized rewards are offered per UTC day, for a strict 25 USDC daily maximum.</li>
+          <li>Each reward is 2 USDC. At most five randomized rewards are offered per UTC day, for a strict 10 USDC daily maximum.</li>
           <li>One paid Art Drop per wallet or associated viewer session during any rolling 24-hour period.</li>
           <li>Server-side wallet, session, device/network risk signals, rate limits, and human verification help prevent multi-account abuse.</li>
           <li>Automated claiming, multiple-wallet evasion, fraud, or interference is prohibited.</li>

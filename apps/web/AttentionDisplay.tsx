@@ -22,6 +22,7 @@ export default function AttentionDisplay({
   isReposted = false,
 }: Props) {
   const youtubeEmbedUrl = getYouTubeEmbedUrl(url);
+  const titleClass = title.length > 60 ? "compact" : title.length > 36 ? "medium" : "";
 
   return (
     <section className="attention-card">
@@ -51,8 +52,8 @@ export default function AttentionDisplay({
             ? "Latest winning auction post · Still live"
             : "Current winning auction post"}
         </span>
-        <h2>{title || "The next winner controls this space"}</h2>
-        <p>
+        <h2 className={titleClass}>{title || "The next winner controls this space"}</h2>
+        <p className="attention-description">
           {description ||
             "Bid in USDC for the next 30-minute block and put your link, launch, or message in front of everyone watching."}
         </p>
@@ -62,6 +63,7 @@ export default function AttentionDisplay({
             auctionId={blockAuctionId}
             featuredContentAuctionId={auctionId}
             url={url}
+            label={youtubeEmbedUrl ? "Watch on YouTube" : "Open featured link"}
           />
         )}
       </div>

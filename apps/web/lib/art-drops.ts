@@ -91,22 +91,39 @@ function requiredEnv(name: string) {
 }
 
 function getRewardUsdc() {
-  return 2.5;
+  return 2;
 }
 
 function getDailyLimitUsdc() {
-  return 25;
+  return 10;
 }
 
 function getExpiryMinutes() {
   return 30;
 }
 
-function getIntervalHours() {
-  // A uniform 1.5–3.3 hour cadence averages 2.4 hours. Together with the
-  // strict UTC-day allocation cap, this produces at most ten randomized
-  // 2.50 USDC opportunities per day.
-  return { minimum: 1.5, maximum: 3.3 };
+function getDailyOpportunityCount() {
+  return 5;
+}
+
+function randomScheduledTime(allocatedUsdc: number, rewardUsdc: number) {
+  const now = Date.now();
+  const current = new Date(now);
+  const dayStart = Date.UTC(
+    current.getUTCFullYear(),
+    current.getUTCMonth(),
+    current.getUTCDate()
+  );
+  const slotWidth = (24 * 60 * 60 * 1000) / getDailyOpportunityCount();
+  const slotIndex = Math.min(
+    getDailyOpportunityCount() - 1,
+    Math.floor(allocatedUsdc / rewardUsdc)
+  );
+  const slotStart = dayStart + slotIndex * slotWidth;
+  const slotEnd = dayStart + (slotIndex + 1) * slotWidth;
+  const earliest = Math.max(now, slotStart);
+  const latest = Math.max(earliest, slotEnd - 1);
+  return new Date(latest > earliest ? randomInt(earliest, latest + 1) : earliest);
 }
 
 export function isArtDropsEnabled() {
@@ -358,7 +375,7 @@ async function getAllocatedToday() {
   const { data, error } = await supabase
     .from("art_drops")
     .select("reward_usdc")
-    // Expired opportunities still count toward the ten-drop daily schedule.
+    // Expired opportunities still count toward the five-drop daily schedule.
     // An operator-cancelled drop may be replaced later the same UTC day.
     .neq("status", "cancelled")
     .gte("created_at", since)
@@ -376,26 +393,9 @@ async function createDrop(activateNow: boolean) {
   }
 
   const now = Date.now();
-  const { minimum, maximum } = getIntervalHours();
-  const delayMs = activateNow
-    ? 0
-    : randomInt(
-        Math.round(minimum * 60 * 60 * 1000),
-        Math.round(maximum * 60 * 60 * 1000) + 1
-      );
-  let scheduleBase = now;
-  if (!activateNow) {
-    const { data: latest } = await createSupabaseServerClient()
-      .from("art_drops")
-      .select("scheduled_for")
-      .order("scheduled_for", { ascending: false })
-      .limit(1)
-      .maybeSingle<{ scheduled_for: string }>();
-    if (latest?.scheduled_for) {
-      scheduleBase = Math.max(now - delayMs, new Date(latest.scheduled_for).getTime());
-    }
-  }
-  const scheduledFor = new Date(activateNow ? now : Math.max(now, scheduleBase + delayMs));
+  const scheduledFor = activateNow
+    ? new Date(now)
+    : randomScheduledTime(allocated, rewardUsdc);
   const code = generateClaimCode();
   const status: ArtDropStatus = activateNow ? "active" : "scheduled";
   const supabase = createSupabaseServerClient();
@@ -526,7 +526,7 @@ export async function runArtDropScheduler() {
   return createDrop(false);
 }
 
-async function sendRewardUsdc(recipientAddress: string, amountUsdc: number) {
+export async function sendRewardUsdc(recipientAddress: string, amountUsdc: number) {
   const rpcUrl =
     process.env.SOLANA_PRIVATE_RPC_URL ??
     process.env.SOLANA_RPC_URL ??

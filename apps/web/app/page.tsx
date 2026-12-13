@@ -12,6 +12,7 @@ import CompanyCard from "../CompanyCard";
 import SiteFooter from "../SiteFooter";
 import Brand from "../Brand";
 import ReferralCapture from "../ReferralCapture";
+import ReferralRewards from "../ReferralRewards";
 import ArtDrops from "../ArtDrops";
 import CardBidAccount from "../CardBidAccount";
 import { getMinimumBidUsdc } from "../lib/bid-rules";
@@ -35,6 +36,7 @@ import { getSolscanTransactionUrl } from "../lib/solscan";
 import { getPublicArtDrops } from "../lib/art-drops";
 import { getRecentAttentionBlockReports } from "../lib/reports";
 import { getEscrowAvailability } from "../lib/solana-escrow-server";
+import { getReferralLeaderboard, type ReferralLeaderboardEntry } from "../lib/referrals";
 import { cookies } from "next/headers";
 
 export const dynamic = "force-dynamic";
@@ -114,7 +116,7 @@ export default async function HomePage({
   const authenticatedWallet = getWalletFromSessionToken(
     cookieStore.get(WALLET_SESSION_COOKIE)?.value
   );
-  const [currentAuctionResult, nextAuctionResult] = await Promise.all([
+  const [currentAuctionResult, nextAuctionResult, referralLeaderboard] = await Promise.all([
     loadAuctionSnapshot(
       "current auction",
       getCurrentAuctionReadOnly,
@@ -124,6 +126,11 @@ export default async function HomePage({
       "next auction",
       getNextAuctionReadOnly,
       getNextAuctionFallback()
+    ),
+    loadOptional<ReferralLeaderboardEntry[]>(
+      "daily referral leaderboard",
+      () => getReferralLeaderboard(),
+      []
     ),
   ]);
   const currentAuction = currentAuctionResult.value;
@@ -218,6 +225,7 @@ export default async function HomePage({
           <a href="#how-it-works">How it works</a>
           <a href="#community">Community</a>
           <a href="#art-drops">Art drops</a>
+          <a href="#referrals">Referral rewards</a>
           <a href="#share">Share</a>
           <a href="/about">Company</a>
           <a href="/white-paper">White paper</a>
@@ -290,6 +298,8 @@ export default async function HomePage({
       <CompanyCard />
 
       <ArtDrops active={artDrops.active} recent={artDrops.recent} />
+
+      <ReferralRewards leaderboard={referralLeaderboard} />
 
       <ShareAuction auctionId={currentAuction.id} />
 

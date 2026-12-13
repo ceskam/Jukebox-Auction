@@ -15,7 +15,7 @@ logs.
 - One paid reward per wallet or associated viewer session is allowed in a rolling 24-hour period.
 - A dedicated, low-balance hot wallet funds rewards and token-account creation
   fees. Do not reuse the auction treasury, company treasury, or house bot.
-- The 25 USDC UTC-day ceiling is enforced again inside the atomic reservation
+- The 10 USDC UTC-day ceiling is enforced again inside the atomic reservation
   function, so concurrent claims cannot overspend it.
 - A payout with uncertain state becomes `payout_review`; it is never retried automatically.
 
@@ -29,7 +29,7 @@ initial `art_drop_control.paused` value set to `true` during setup.
 
 For an existing installation, then run
 `database/art-drop-2-50-ten-daily.sql`. This upgrades the server-enforced
-reservation ceiling to 25 USDC per UTC day without weakening the rolling
+reservation ceiling to 10 USDC per UTC day without weakening the rolling
 24-hour wallet, viewer-session, or risk-signal checks.
 
 ## 2. Create the dedicated reward wallet
@@ -65,14 +65,15 @@ Claims fail closed if either key is missing.
 ```text
 ART_DROPS_ENABLED=false
 ART_DROP_TREASURY_SECRET_KEY_BASE64=<base64 64-byte keypair>
-ART_DROP_REWARD_USDC=2.5
-ART_DROP_DAILY_LIMIT_USDC=25
-ART_DROP_MIN_INTERVAL_HOURS=1.5
-ART_DROP_MAX_INTERVAL_HOURS=3.3
+ART_DROP_REWARD_USDC=2
+ART_DROP_DAILY_LIMIT_USDC=10
 ART_DROP_EXPIRY_MINUTES=30
 NEXT_PUBLIC_TURNSTILE_SITE_KEY=<Turnstile site key>
 TURNSTILE_SECRET_KEY=<Turnstile secret key>
 ```
+
+The application schedules one opportunity into each of five randomized UTC-day
+windows. The database enforces the separate 10 USDC daily payout ceiling.
 
 The existing `SOLANA_RPC_URL`, `USDC_MINT_ADDRESS`, `CRON_SECRET`, Supabase
 variables, and wallet-authentication secret are also required. All Solana values
@@ -88,7 +89,7 @@ must refer to the same network. Redeploy after changing variables.
 5. Click **Publish drop now** with only the minimum test balance funded.
 6. Open the homepage separately, confirm the branded image, and open `/claim`.
 7. Authenticate a test wallet, complete Turnstile, enter the graphic code, and
-   verify exactly one 2.50 USDC transfer.
+   verify exactly one 2 USDC transfer.
 8. Confirm a second wallet receives an already-claimed response and no transfer.
 9. Confirm `/admin` shows `paid`, the recipient, and the Solscan receipt.
 10. Pause Art Drops again until the company has approved the public rules.
@@ -98,7 +99,7 @@ must refer to the same network. Redeploy after changing variables.
 - Use `/admin` to pause/resume, create an immediate drop, cancel an unclaimed
   drop, inspect failures, and open payment receipts.
 - Vercel calls `/api/cron/art-drops` every five minutes. The 1.5–3.3 hour
-  randomized cadence averages ten opportunities per day, and expired drops
+  randomized cadence averages five opportunities per day, and expired drops
   still count toward the strict ten-opportunity UTC-day limit.
 - Active drops expire after `ART_DROP_EXPIRY_MINUTES`. The next cron marks them
   expired and schedules another.

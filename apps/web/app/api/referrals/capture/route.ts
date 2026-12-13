@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 
-import { recordReferralVisit } from "../../../../lib/growth";
+import { recordReferralVisit } from "../../../../lib/referrals";
 import { checkRateLimit, rateLimitResponse } from "../../../../lib/rate-limit";
 import {
   createReferralAttributionToken,

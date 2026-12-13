@@ -26,8 +26,8 @@ export default function ReferralCapture({ code }: { code: string }) {
 
   return (
     <aside className="referral-disclosure" role="status">
-      Referral link active. If you become a first-time verified bidder, the
-      referring promoter may receive a manually reviewed USDC reward.
+      Referral link active. Your visible watch time can help this referrer compete
+      for today&apos;s operator-funded USDC prizes. No purchase is required.
     </aside>
   );
 }

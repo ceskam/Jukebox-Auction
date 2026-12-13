@@ -44,7 +44,7 @@ export default function TrackedAttentionLink({
       rel={sponsored ? "sponsored noreferrer" : "noreferrer"}
       onClick={recordClick}
     >
-      {label} <span aria-hidden="true">↗</span>
+      {label}
     </a>
   );
 }

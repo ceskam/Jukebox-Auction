@@ -16,6 +16,10 @@
     {
       "path": "/api/cron/settlements",
       "schedule": "*/2 * * * *"
+    },
+    {
+      "path": "/api/cron/referrals",
+      "schedule": "5 0 * * *"
     }
   ]
 }
