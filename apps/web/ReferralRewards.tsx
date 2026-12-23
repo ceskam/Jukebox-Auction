@@ -66,8 +66,30 @@ export default function ReferralRewards({
   const ownEntry = referral
     ? leaderboard.find((entry) => entry.code === referral.code)
     : undefined;
-  const referralUrl = referral
-    ? `${typeof window === "undefined" ? "https://adbidcoin.com" : window.location.origin}/?ref=${referral.code}`
+  function referralUrlFor(channel: "copy" | "x" | "telegram") {
+    if (!referral) return "";
+    const base = typeof window === "undefined" ? "https://adbidcoin.com" : window.location.origin;
+    const url = new URL("/", base);
+    url.searchParams.set("ref", referral.code);
+    url.searchParams.set("utm_source", channel === "copy" ? "direct_share" : channel);
+    url.searchParams.set("utm_medium", channel === "copy" ? "referral" : "social");
+    url.searchParams.set("utm_campaign", "daily_referral_challenge");
+    url.searchParams.set("share_channel", channel);
+    return url.toString();
+  }
+
+  const referralUrl = referralUrlFor("copy");
+  const xShareUrl = referral
+    ? `https://x.com/intent/post?${new URLSearchParams({
+        text: "Compete for the next 30-minute attention block on AdBidCoin.",
+        url: referralUrlFor("x"),
+      })}`
+    : "";
+  const telegramShareUrl = referral
+    ? `https://t.me/share/url?${new URLSearchParams({
+        text: "Compete for the next 30-minute attention block on AdBidCoin.",
+        url: referralUrlFor("telegram"),
+      })}`
     : "";
 
   async function copyReferralLink() {
@@ -108,6 +130,10 @@ export default function ReferralRewards({
             </div>
             <div className="referral-account-actions">
               <button className="primary-button" onClick={copyReferralLink}>Copy referral link</button>
+              <div className="referral-share-actions">
+                <a className="ghost-button" href={xShareUrl} target="_blank" rel="noreferrer">Share on X</a>
+                <a className="ghost-button" href={telegramShareUrl} target="_blank" rel="noreferrer">Share on Telegram</a>
+              </div>
               <strong>{ownEntry ? `Current place: #${ownEntry.rank}` : "Qualify your first viewer"}</strong>
             </div>
           </>

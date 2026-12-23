@@ -2,7 +2,23 @@
 
 import { useEffect, useState } from "react";
 
-export default function ReferralCapture({ code }: { code: string }) {
+type Props = {
+  code: string;
+  referrer?: string;
+  utmSource?: string;
+  utmMedium?: string;
+  utmCampaign?: string;
+  shareChannel?: string;
+};
+
+export default function ReferralCapture({
+  code,
+  referrer = "",
+  utmSource = "",
+  utmMedium = "",
+  utmCampaign = "",
+  shareChannel = "",
+}: Props) {
   const [isActive, setIsActive] = useState(false);
 
   useEffect(() => {
@@ -14,13 +30,18 @@ export default function ReferralCapture({ code }: { code: string }) {
       body: JSON.stringify({
         code,
         landingPath: `${window.location.pathname}${window.location.search}`,
+        referrer,
+        utmSource,
+        utmMedium,
+        utmCampaign,
+        shareChannel,
       }),
     })
       .then((response) => {
         setIsActive(response.ok);
       })
       .catch(() => setIsActive(false));
-  }, [code]);
+  }, [code, referrer, shareChannel, utmCampaign, utmMedium, utmSource]);
 
   if (!isActive) return null;
 

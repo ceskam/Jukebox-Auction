@@ -117,8 +117,16 @@ export default function BidButton({
       return "Bid canceled. No USDC was sent.";
     }
 
+    if (message.includes("not enough sol") || message.includes("does not have enough sol")) {
+      return rawMessage;
+    }
+
+    if (message.includes("not enough usdc") || message.includes("not enough tokens")) {
+      return rawMessage;
+    }
+
     if (message.includes("insufficient")) {
-      return "Your wallet does not have enough SOL for fees or enough USDC for this bid.";
+      return "Your wallet does not have enough SOL for fees/account rent or enough USDC for this bid.";
     }
 
     if (message.includes("usdc token account")) {
@@ -135,6 +143,10 @@ export default function BidButton({
 
     if (message.includes("blockhash") || message.includes("timeout")) {
       return "The Solana network took too long to respond. Please try the bid again.";
+    }
+
+    if (message.includes("preflight failed before phantom opened")) {
+      return rawMessage;
     }
 
     if (rawMessage.startsWith("Missing NEXT_PUBLIC_")) {

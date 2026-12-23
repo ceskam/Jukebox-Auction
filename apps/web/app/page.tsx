@@ -37,7 +37,7 @@ import { getPublicArtDrops } from "../lib/art-drops";
 import { getRecentAttentionBlockReports } from "../lib/reports";
 import { getEscrowAvailability } from "../lib/solana-escrow-server";
 import { getReferralLeaderboard, type ReferralLeaderboardEntry } from "../lib/referrals";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -45,6 +45,10 @@ export const runtime = "nodejs";
 function shortWallet(wallet: string) {
   if (wallet.startsWith("credit:")) return "Credit bidder";
   return `${wallet.slice(0, 4)}...${wallet.slice(-4)}`;
+}
+
+function firstSearchParam(value: string | string[] | undefined) {
+  return Array.isArray(value) ? value[0] ?? "" : value ?? "";
 }
 
 function getErrorMessage(error: unknown) {
@@ -108,10 +112,13 @@ export default async function HomePage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const resolvedSearchParams = await searchParams;
-  const referralParam = resolvedSearchParams.ref;
-  const referralCode = Array.isArray(referralParam)
-    ? referralParam[0] ?? ""
-    : referralParam ?? "";
+  const referralCode = firstSearchParam(resolvedSearchParams.ref);
+  const requestHeaders = await headers();
+  const referralReferrer = requestHeaders.get("referer") ?? "";
+  const utmSource = firstSearchParam(resolvedSearchParams.utm_source);
+  const utmMedium = firstSearchParam(resolvedSearchParams.utm_medium);
+  const utmCampaign = firstSearchParam(resolvedSearchParams.utm_campaign);
+  const shareChannel = firstSearchParam(resolvedSearchParams.share_channel);
   const cookieStore = await cookies();
   const authenticatedWallet = getWalletFromSessionToken(
     cookieStore.get(WALLET_SESSION_COOKIE)?.value
@@ -209,7 +216,14 @@ export default async function HomePage({
   const walletEscrow = getEscrowAvailability();
   return (
     <main className="page-shell">
-      <ReferralCapture code={referralCode} />
+      <ReferralCapture
+        code={referralCode}
+        referrer={referralReferrer}
+        utmSource={utmSource}
+        utmMedium={utmMedium}
+        utmCampaign={utmCampaign}
+        shareChannel={shareChannel}
+      />
       <AutoRefresh />
       <TrackPageView
         auctionId={currentAuction.id}

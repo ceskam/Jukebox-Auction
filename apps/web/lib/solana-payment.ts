@@ -7,6 +7,7 @@ import {
 } from "@solana/spl-token";
 import {
   Connection,
+  LAMPORTS_PER_SOL,
   PublicKey,
   SystemProgram,
   Transaction,
@@ -24,7 +25,6 @@ type PhantomProvider = {
   isPhantom?: boolean;
   publicKey?: PublicKey;
   connect: (options?: { onlyIfTrusted?: boolean }) => Promise<{ publicKey: PublicKey }>;
-  signAndSendTransaction?: (transaction: Transaction) => Promise<{ signature: string }>;
   signTransaction?: (transaction: Transaction) => Promise<Transaction>;
 };
 
@@ -85,19 +85,77 @@ async function waitForSignature(connection: Connection, signature: string) {
   throw new Error("Solana transaction confirmation timeout. Check the saved transaction receipt before trying again.");
 }
 
-async function sendPhantomTransaction(transaction: Transaction, bidderWallet: PublicKey, connection: Connection) {
+function formatSol(lamports: number) {
+  return (lamports / LAMPORTS_PER_SOL).toFixed(6).replace(/0+$/, "").replace(/\.$/, "");
+}
+
+async function simulateUnsignedTransaction(transaction: Transaction) {
+  const encoded = transaction
+    .serialize({ requireAllSignatures: false, verifySignatures: false })
+    .toString("base64");
+  const response = await fetch(getBrowserSolanaRpcUrl(), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      jsonrpc: "2.0",
+      id: "preflight",
+      method: "simulateTransaction",
+      params: [
+        encoded,
+        {
+          encoding: "base64",
+          sigVerify: false,
+          commitment: "confirmed",
+          replaceRecentBlockhash: false,
+        },
+      ],
+    }),
+  });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok || payload.error) {
+    throw new Error(payload.error?.message ?? "The Solana preflight service is unavailable.");
+  }
+  const result = payload.result?.value;
+  if (result?.err) {
+    const programMessage = Array.isArray(result.logs)
+      ? result.logs.filter((line: unknown) => typeof line === "string").slice(-2).join(" ")
+      : "";
+    throw new Error(
+      `Solana preflight failed before Phantom opened: ${programMessage || JSON.stringify(result.err)}`
+    );
+  }
+}
+
+async function sendPhantomTransaction(
+  transaction: Transaction,
+  bidderWallet: PublicKey,
+  connection: Connection,
+  additionalLamports = 0
+) {
   const provider = getProvider();
   const latestBlockhash = await connection.getLatestBlockhash("confirmed");
   transaction.feePayer = bidderWallet;
   transaction.recentBlockhash = latestBlockhash.blockhash;
-  if (provider.signAndSendTransaction) {
-    const { signature } = await provider.signAndSendTransaction(transaction);
-    await waitForSignature(connection, signature);
-    return signature;
+
+  const [balance, estimatedFee] = await Promise.all([
+    connection.getBalance(bidderWallet, "confirmed"),
+    transaction.getEstimatedFee(connection),
+  ]);
+  const requiredLamports = Math.max(0, estimatedFee ?? 5_000) + Math.max(0, additionalLamports);
+  if (balance < requiredLamports) {
+    throw new Error(
+      `Not enough SOL. This action needs about ${formatSol(requiredLamports)} SOL for network fees and account rent; your wallet has ${formatSol(balance)} SOL.`
+    );
   }
+
+  await simulateUnsignedTransaction(transaction);
   if (!provider.signTransaction) throw new Error("Phantom does not support transaction signing in this browser.");
   const signed = await provider.signTransaction(transaction);
-  const signature = await connection.sendRawTransaction(signed.serialize(), { skipPreflight: false });
+  const signature = await connection.sendRawTransaction(signed.serialize(), {
+    skipPreflight: false,
+    preflightCommitment: "confirmed",
+    maxRetries: 3,
+  });
   await waitForSignature(connection, signature);
   return signature;
 }
@@ -127,9 +185,17 @@ export async function depositUsdcBidEscrow({ amountUsdc, wallet, auctionId }: { 
   const source = getAssociatedTokenAddressSync(mint, bidder);
   const vault = getAssociatedTokenAddressSync(mint, escrowPda, true);
   if (!(await connection.getAccountInfo(source))) throw new Error("This wallet does not have a USDC token account for the configured network.");
+  const requestedBaseUnits = toUsdcBaseUnits(amountUsdc);
+  const tokenBalance = await connection.getTokenAccountBalance(source, "confirmed");
+  const availableBaseUnits = BigInt(tokenBalance.value.amount);
+  if (availableBaseUnits < requestedBaseUnits) {
+    throw new Error(
+      `Not enough USDC. This bid needs ${amountUsdc.toFixed(2)} USDC; your wallet has ${tokenBalance.value.uiAmountString ?? "0"} USDC.`
+    );
+  }
   const data = new Uint8Array(24);
   data.set(await anchorDiscriminator("deposit_bid"), 0);
-  data.set(u64(toUsdcBaseUnits(amountUsdc)), 8);
+  data.set(u64(requestedBaseUnits), 8);
   data.set(u64(nonce), 16);
   const instruction = new TransactionInstruction({
     programId,
@@ -147,7 +213,16 @@ export async function depositUsdcBidEscrow({ amountUsdc, wallet, auctionId }: { 
     ],
     data: Buffer.from(data),
   });
-  const signature = await sendPhantomTransaction(new Transaction().add(instruction), bidder, connection);
+  const [escrowRent, vaultRent] = await Promise.all([
+    connection.getMinimumBalanceForRentExemption(90, "confirmed"),
+    connection.getMinimumBalanceForRentExemption(165, "confirmed"),
+  ]);
+  const signature = await sendPhantomTransaction(
+    new Transaction().add(instruction),
+    bidder,
+    connection,
+    escrowRent + vaultRent
+  );
   return {
     paymentSignature: signature,
     escrowPda: escrowPda.toBase58(),
@@ -216,7 +291,6 @@ export async function sendUsdcPayment({
   const usdcMint = new PublicKey(getRequiredPublicEnv("NEXT_PUBLIC_USDC_MINT_ADDRESS"));
   const treasuryWallet = new PublicKey(getRequiredPublicEnv("NEXT_PUBLIC_TREASURY_WALLET_ADDRESS"));
   const bidderWallet = new PublicKey(wallet);
-  const provider = getProvider();
   const connection = new Connection(rpcUrl, "confirmed");
 
   const sourceTokenAccount = getAssociatedTokenAddressSync(usdcMint, bidderWallet);
@@ -225,6 +299,14 @@ export async function sendUsdcPayment({
 
   if (!sourceAccount) {
     throw new Error("This wallet does not have a USDC token account for the configured network.");
+  }
+
+  const requestedBaseUnits = toUsdcBaseUnits(amountUsdc);
+  const tokenBalance = await connection.getTokenAccountBalance(sourceTokenAccount, "confirmed");
+  if (BigInt(tokenBalance.value.amount) < requestedBaseUnits) {
+    throw new Error(
+      `Not enough USDC. This payment needs ${amountUsdc.toFixed(2)} USDC; your wallet has ${tokenBalance.value.uiAmountString ?? "0"} USDC.`
+    );
   }
 
   const transaction = new Transaction();
@@ -247,33 +329,15 @@ export async function sendUsdcPayment({
       usdcMint,
       treasuryTokenAccount,
       bidderWallet,
-      toUsdcBaseUnits(amountUsdc),
+      requestedBaseUnits,
       USDC_DECIMALS
     )
   );
 
-  const latestBlockhash = await connection.getLatestBlockhash("confirmed");
-  transaction.feePayer = bidderWallet;
-  transaction.recentBlockhash = latestBlockhash.blockhash;
-
-  if (provider.signAndSendTransaction) {
-    const { signature } = await provider.signAndSendTransaction(transaction);
-    await waitForSignature(connection, signature);
-    return signature;
-  }
-
-  if (!provider.signTransaction) {
-    throw new Error("Phantom does not support transaction signing in this browser.");
-  }
-
-  const signedTransaction = await provider.signTransaction(transaction);
-  const signature = await connection.sendRawTransaction(signedTransaction.serialize(), {
-    skipPreflight: false,
-  });
-
-  await waitForSignature(connection, signature);
-
-  return signature;
+  const tokenAccountRent = treasuryAccount
+    ? 0
+    : await connection.getMinimumBalanceForRentExemption(165, "confirmed");
+  return sendPhantomTransaction(transaction, bidderWallet, connection, tokenAccountRent);
 }
 
 export const sendUsdcBidPayment = sendUsdcPayment;

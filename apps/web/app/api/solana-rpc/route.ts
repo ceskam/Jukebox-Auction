@@ -1,5 +1,9 @@
-import { PublicKey, SystemProgram, Transaction } from "@solana/web3.js";
-import { ASSOCIATED_TOKEN_PROGRAM_ID, TOKEN_PROGRAM_ID } from "@solana/spl-token";
+import { Message, PublicKey, SystemProgram, Transaction } from "@solana/web3.js";
+import {
+  ASSOCIATED_TOKEN_PROGRAM_ID,
+  TOKEN_PROGRAM_ID,
+  getAssociatedTokenAddressSync,
+} from "@solana/spl-token";
 import { checkRateLimit, rateLimitResponse } from "../../../lib/rate-limit";
 import { getAuthenticatedWallet, isSameOriginRequest } from "../../../lib/security";
 
@@ -9,9 +13,14 @@ const MAX_BODY_BYTES = 64 * 1024;
 const MAX_BATCH_SIZE = 10;
 const READ_METHODS = new Set([
   "getAccountInfo",
+  "getBalance",
   "getBlockHeight",
+  "getFeeForMessage",
   "getLatestBlockhash",
+  "getMinimumBalanceForRentExemption",
   "getSignatureStatuses",
+  "getTokenAccountBalance",
+  "simulateTransaction",
 ]);
 
 type RpcRequest = {
@@ -39,9 +48,77 @@ function validPublicKey(value: unknown) {
   }
 }
 
-function validateReadRequest(request: RpcRequest) {
+function allowedProgramIds() {
+  return new Set([
+    SystemProgram.programId.toBase58(),
+    TOKEN_PROGRAM_ID.toBase58(),
+    ASSOCIATED_TOKEN_PROGRAM_ID.toBase58(),
+    process.env.SOLANA_ESCROW_PROGRAM_ID ?? "",
+  ]);
+}
+
+function validTransactionPrograms(transaction: Transaction) {
+  const allowed = allowedProgramIds();
+  return (
+    transaction.instructions.length > 0 &&
+    transaction.instructions.length <= 8 &&
+    transaction.instructions.every((instruction) => allowed.has(instruction.programId.toBase58()))
+  );
+}
+
+function validCompiledMessage(message: Message, wallet: string) {
+  if (message.accountKeys[0]?.toBase58() !== wallet || message.instructions.length > 8) return false;
+  const allowed = allowedProgramIds();
+  return message.instructions.every((instruction) => {
+    const programId = message.accountKeys[instruction.programIdIndex];
+    return Boolean(programId && allowed.has(programId.toBase58()));
+  });
+}
+
+function configuredUsdcMint() {
+  const value = process.env.SOLANA_USDC_MINT_ADDRESS ?? process.env.NEXT_PUBLIC_USDC_MINT_ADDRESS ?? "";
+  return validPublicKey(value) ? new PublicKey(value) : undefined;
+}
+
+function validateReadRequest(request: RpcRequest, wallet: string) {
   if (request.method === "getAccountInfo") {
     return Array.isArray(request.params) && validPublicKey(request.params[0]);
+  }
+  if (request.method === "getBalance") {
+    return Array.isArray(request.params) && request.params[0] === wallet;
+  }
+  if (request.method === "getTokenAccountBalance") {
+    const mint = configuredUsdcMint();
+    if (!mint || !Array.isArray(request.params)) return false;
+    const expectedAccount = getAssociatedTokenAddressSync(mint, new PublicKey(wallet)).toBase58();
+    return request.params[0] === expectedAccount;
+  }
+  if (request.method === "getMinimumBalanceForRentExemption") {
+    const size = Array.isArray(request.params) ? request.params[0] : undefined;
+    return Number.isInteger(size) && Number(size) >= 0 && Number(size) <= 1024;
+  }
+  if (request.method === "getFeeForMessage") {
+    const encoded = Array.isArray(request.params) ? request.params[0] : undefined;
+    if (typeof encoded !== "string" || encoded.length > 2_000) return false;
+    try {
+      return validCompiledMessage(Message.from(Buffer.from(encoded, "base64")), wallet);
+    } catch {
+      return false;
+    }
+  }
+  if (request.method === "simulateTransaction") {
+    const encoded = Array.isArray(request.params) ? request.params[0] : undefined;
+    const config = Array.isArray(request.params) ? request.params[1] : undefined;
+    if (typeof encoded !== "string" || encoded.length > 4_000) return false;
+    if (config && (typeof config !== "object" || Array.isArray(config))) return false;
+    const options = (config ?? {}) as Record<string, unknown>;
+    if (options.sigVerify !== false || (options.encoding && options.encoding !== "base64")) return false;
+    try {
+      const transaction = Transaction.from(Buffer.from(encoded, "base64"));
+      return transaction.feePayer?.toBase58() === wallet && validTransactionPrograms(transaction);
+    } catch {
+      return false;
+    }
   }
   if (request.method === "getSignatureStatuses") {
     const signatures = Array.isArray(request.params) ? request.params[0] : undefined;
@@ -66,13 +143,7 @@ function validateSignedTransaction(request: RpcRequest, wallet: string) {
     const walletSignature = transaction.signatures.find(({ publicKey }) => publicKey.toBase58() === wallet)?.signature;
     if (!walletSignature) return false;
 
-    const allowedPrograms = new Set([
-      SystemProgram.programId.toBase58(),
-      TOKEN_PROGRAM_ID.toBase58(),
-      ASSOCIATED_TOKEN_PROGRAM_ID.toBase58(),
-      process.env.SOLANA_ESCROW_PROGRAM_ID ?? "",
-    ]);
-    return transaction.instructions.every((instruction) => allowedPrograms.has(instruction.programId.toBase58()));
+    return validTransactionPrograms(transaction);
   } catch {
     return false;
   }
@@ -83,7 +154,7 @@ function validateRpcRequest(value: unknown, wallet: string) {
   const request = value as RpcRequest;
   if (request.jsonrpc !== "2.0" || !(typeof request.id === "string" || typeof request.id === "number")) return false;
   if (typeof request.method !== "string") return false;
-  if (READ_METHODS.has(request.method)) return validateReadRequest(request);
+  if (READ_METHODS.has(request.method)) return validateReadRequest(request, wallet);
   return validateSignedTransaction(request, wallet);
 }
 

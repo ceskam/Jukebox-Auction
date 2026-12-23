@@ -146,6 +146,11 @@ create table if not exists public.referral_visits (
   referral_code text not null references public.referral_codes(code),
   visitor_hash text not null,
   landing_path text not null default '/',
+  source_domain text not null default '',
+  utm_source text not null default '',
+  utm_medium text not null default '',
+  utm_campaign text not null default '',
+  share_channel text not null default '',
   created_at timestamptz not null default now()
 );
 

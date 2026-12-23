@@ -23,6 +23,27 @@ export type UserReferralCode = {
   createdAt: string;
 };
 
+export type ReferralSourceSummaryEntry = {
+  referralCode: string;
+  source: string;
+  sourceDomain: string;
+  utmSource: string;
+  utmMedium: string;
+  utmCampaign: string;
+  shareChannel: string;
+  visits: number;
+  qualifiedVisits: number;
+  activeSeconds: number;
+};
+
+export type ReferralAttributionInput = {
+  referrer?: string;
+  utmSource?: string;
+  utmMedium?: string;
+  utmCampaign?: string;
+  shareChannel?: string;
+};
+
 type ReferralOwner = {
   identity: string;
   payoutWallet: string;
@@ -50,6 +71,28 @@ function utcDay(date = new Date()) {
 
 function normalizeDisplayName(value: string) {
   return value.replace(/[^a-zA-Z0-9 _.-]/g, "").replace(/\s+/g, " ").trim().slice(0, 30);
+}
+
+function normalizeAttributionValue(value: string | undefined, maxLength: number) {
+  return String(value ?? "")
+    .replace(/[\r\n\t]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, maxLength);
+}
+
+function normalizeSourceDomain(request: Request, referrer: string | undefined) {
+  const normalized = normalizeAttributionValue(referrer, 500);
+  if (!normalized) return "";
+  try {
+    const source = new URL(normalized);
+    if (source.protocol !== "https:" && source.protocol !== "http:") return "";
+    const requestHost = new URL(request.url).hostname.toLowerCase().replace(/^www\./, "");
+    const sourceHost = source.hostname.toLowerCase().replace(/^www\./, "");
+    return sourceHost === requestHost ? "internal" : sourceHost.slice(0, 253);
+  } catch {
+    return "";
+  }
 }
 
 function visitorHash(request: Request) {
@@ -146,7 +189,8 @@ export async function ensureUserReferralCode(
 export async function recordReferralVisit(
   request: Request,
   requestedCode: string,
-  landingPath: string
+  landingPath: string,
+  attribution: ReferralAttributionInput = {}
 ) {
   const code = requestedCode.toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0, 40);
   const supabase = createSupabaseServerClient();
@@ -185,6 +229,11 @@ export async function recordReferralVisit(
     active_seconds: 0,
     qualified: false,
     challenge_attribution: true,
+    source_domain: normalizeSourceDomain(request, attribution.referrer),
+    utm_source: normalizeAttributionValue(attribution.utmSource, 100),
+    utm_medium: normalizeAttributionValue(attribution.utmMedium, 100),
+    utm_campaign: normalizeAttributionValue(attribution.utmCampaign, 150),
+    share_channel: normalizeAttributionValue(attribution.shareChannel, 50),
   });
   if (insertError?.code === "23505") {
     const { data: raced } = await supabase
@@ -198,6 +247,28 @@ export async function recordReferralVisit(
   }
   if (insertError) throw new Error(`Could not record referral: ${insertError.message}`);
   return code;
+}
+
+export async function getReferralSourceSummary(
+  contestDay = utcDay()
+): Promise<ReferralSourceSummaryEntry[]> {
+  const { data, error } = await createSupabaseServerClient().rpc(
+    "get_referral_source_summary",
+    { requested_day: contestDay }
+  );
+  if (error) throw new Error(`Could not load referral sources: ${error.message}`);
+  return ((data ?? []) as Array<Record<string, unknown>>).map((row) => ({
+    referralCode: String(row.referral_code ?? ""),
+    source: String(row.source ?? "direct / unknown"),
+    sourceDomain: String(row.source_domain ?? ""),
+    utmSource: String(row.utm_source ?? ""),
+    utmMedium: String(row.utm_medium ?? ""),
+    utmCampaign: String(row.utm_campaign ?? ""),
+    shareChannel: String(row.share_channel ?? ""),
+    visits: Number(row.visits ?? 0),
+    qualifiedVisits: Number(row.qualified_visits ?? 0),
+    activeSeconds: Number(row.active_seconds ?? 0),
+  }));
 }
 
 export async function touchReferralEngagement(request: Request) {

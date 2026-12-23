@@ -1377,6 +1377,17 @@ textarea:focus {
 .referral-code { color: var(--blue); font-size: clamp(1.35rem, 3vw, 2.2rem); letter-spacing: 0.05em; }
 .referral-account-card small { color: var(--muted); font-size: 0.85rem; }
 .referral-account-actions { justify-items: end; }
+.referral-share-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.55rem;
+}
+
+.referral-share-actions .ghost-button {
+  padding: 0.7rem 0.85rem;
+  text-decoration: none;
+}
 
 .referral-leaderboard {
   overflow: hidden;
@@ -2187,6 +2198,33 @@ textarea:focus {
   line-height: 1.5;
 }
 
+.referral-source-table {
+  overflow: hidden;
+  border: 1px solid rgba(27, 214, 255, 0.24);
+  border-radius: 10px;
+  background: var(--panel);
+}
+
+.referral-source-table > div {
+  display: grid;
+  grid-template-columns: 1.15fr 1.7fr 0.55fr 0.7fr 0.85fr;
+  gap: 0.8rem;
+  align-items: center;
+  padding: 0.85rem 1rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+}
+
+.referral-source-table > div:last-of-type { border-bottom: 0; }
+.referral-source-table .referral-source-head {
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 900;
+  text-transform: uppercase;
+  background: rgba(255, 255, 255, 0.05);
+}
+.referral-source-table span { display: grid; gap: 0.15rem; }
+.referral-source-table small { color: var(--muted); font-size: 0.72rem; }
+
 .growth-stat-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -2382,6 +2420,8 @@ textarea:focus {
 
   .winner-studio-preview { position: static; }
   .referral-account-actions { justify-items: stretch; }
+  .referral-share-actions { justify-content: stretch; }
+  .referral-share-actions > * { flex: 1 1 100%; text-align: center; }
 
   .growth-admin-heading,
   .growth-section-heading {
@@ -2398,6 +2438,12 @@ textarea:focus {
   .art-drop-admin-row {
     grid-template-columns: 1fr;
   }
+
+  .referral-source-table .referral-source-head { display: none; }
+  .referral-source-table > div {
+    grid-template-columns: 1fr 1fr;
+  }
+  .referral-source-table > div > :nth-child(2) { grid-column: 1 / -1; }
 
   .art-drop-treasury { grid-template-columns: 1fr; }
 

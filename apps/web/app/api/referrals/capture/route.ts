@@ -27,11 +27,23 @@ export async function POST(request: Request) {
     const body = (await request.json().catch(() => ({}))) as {
       code?: string;
       landingPath?: string;
+      referrer?: string;
+      utmSource?: string;
+      utmMedium?: string;
+      utmCampaign?: string;
+      shareChannel?: string;
     };
     const code = await recordReferralVisit(
       request,
       String(body.code ?? ""),
-      String(body.landingPath ?? "/")
+      String(body.landingPath ?? "/"),
+      {
+        referrer: String(body.referrer ?? ""),
+        utmSource: String(body.utmSource ?? ""),
+        utmMedium: String(body.utmMedium ?? ""),
+        utmCampaign: String(body.utmCampaign ?? ""),
+        shareChannel: String(body.shareChannel ?? ""),
+      }
     );
     const response = NextResponse.json({ success: true });
     response.cookies.set(

@@ -5,6 +5,7 @@ import AttentionImage from "./AttentionImage";
 import Brand from "./Brand";
 import GrowthDashboard from "./GrowthDashboard";
 import ArtDropAdmin from "./ArtDropAdmin";
+import ReferralAttributionAdmin from "./ReferralAttributionAdmin";
 
 type AttentionContent = {
   auctionId: string;
@@ -186,6 +187,8 @@ export default function AdminDashboard() {
       {message && <p className="form-message">{message}</p>}
 
       <GrowthDashboard active={isAuthenticated} />
+
+      <ReferralAttributionAdmin active={isAuthenticated} />
 
       <ArtDropAdmin active={isAuthenticated} />
 
