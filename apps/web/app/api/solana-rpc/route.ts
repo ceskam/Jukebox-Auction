@@ -4,6 +4,7 @@ import {
   PublicKey,
   SystemProgram,
   Transaction,
+  VersionedTransaction,
 } from "@solana/web3.js";
 import {
   ASSOCIATED_TOKEN_PROGRAM_ID,
@@ -89,6 +90,36 @@ function validSignedSubmissionPrograms(transaction: Transaction) {
   return programIds.every((programId) => allowed.has(programId));
 }
 
+function validVersionedSignedSubmission(encoded: Buffer, wallet: string) {
+  try {
+    const transaction = VersionedTransaction.deserialize(encoded);
+    const message = transaction.message;
+
+    // Address lookup tables would prevent the relay from validating every
+    // program id without an additional RPC fetch. Bid deposits do not need
+    // them, so reject those transactions rather than weakening validation.
+    if (message.addressTableLookups.length > 0) return false;
+    if (message.staticAccountKeys[0]?.toBase58() !== wallet) return false;
+    if (message.compiledInstructions.length === 0 || message.compiledInstructions.length > 12) return false;
+
+    const walletSignature = transaction.signatures[0];
+    if (!walletSignature || walletSignature.every((byte) => byte === 0)) return false;
+
+    const programIds = message.compiledInstructions.map((instruction) =>
+      message.staticAccountKeys[instruction.programIdIndex]?.toBase58()
+    );
+    if (programIds.some((programId) => !programId)) return false;
+
+    const escrowProgramId = process.env.SOLANA_ESCROW_PROGRAM_ID ?? "";
+    if (escrowProgramId && programIds.includes(escrowProgramId)) return true;
+
+    const allowed = allowedProgramIds();
+    return programIds.every((programId) => Boolean(programId && allowed.has(programId)));
+  } catch {
+    return false;
+  }
+}
+
 function validCompiledMessage(message: Message, wallet: string) {
   if (message.accountKeys[0]?.toBase58() !== wallet || message.instructions.length > 8) return false;
   const allowed = allowedProgramIds();
@@ -160,15 +191,16 @@ function validateSignedTransaction(request: RpcRequest, wallet: string) {
     return false;
   }
 
+  const encoded = Buffer.from(request.params[0], "base64");
   try {
-    const transaction = Transaction.from(Buffer.from(request.params[0], "base64"));
+    const transaction = Transaction.from(encoded);
     if (transaction.feePayer?.toBase58() !== wallet) return false;
     const walletSignature = transaction.signatures.find(({ publicKey }) => publicKey.toBase58() === wallet)?.signature;
     if (!walletSignature) return false;
 
     return validSignedSubmissionPrograms(transaction);
   } catch {
-    return false;
+    return validVersionedSignedSubmission(encoded, wallet);
   }
 }
 
@@ -211,6 +243,12 @@ export async function POST(request: Request) {
 
   const calls = Array.isArray(payload) ? payload : [payload];
   if (calls.length === 0 || calls.length > MAX_BATCH_SIZE || !calls.every((call) => validateRpcRequest(call, wallet))) {
+    console.warn("[solana-rpc] rejected request", {
+      wallet,
+      methods: calls.map((call) =>
+        call && typeof call === "object" && !Array.isArray(call) ? String((call as RpcRequest).method ?? "unknown") : "invalid"
+      ),
+    });
     return Response.json({ error: "Solana RPC method or parameters are not allowed." }, { status: 400 });
   }
 
