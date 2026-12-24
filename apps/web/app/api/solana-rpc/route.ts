@@ -1,4 +1,10 @@
-import { Message, PublicKey, SystemProgram, Transaction } from "@solana/web3.js";
+import {
+  ComputeBudgetProgram,
+  Message,
+  PublicKey,
+  SystemProgram,
+  Transaction,
+} from "@solana/web3.js";
 import {
   ASSOCIATED_TOKEN_PROGRAM_ID,
   TOKEN_PROGRAM_ID,
@@ -51,6 +57,7 @@ function validPublicKey(value: unknown) {
 function allowedProgramIds() {
   return new Set([
     SystemProgram.programId.toBase58(),
+    ComputeBudgetProgram.programId.toBase58(),
     TOKEN_PROGRAM_ID.toBase58(),
     ASSOCIATED_TOKEN_PROGRAM_ID.toBase58(),
     process.env.SOLANA_ESCROW_PROGRAM_ID ?? "",
