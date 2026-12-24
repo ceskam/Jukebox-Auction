@@ -73,6 +73,22 @@ function validTransactionPrograms(transaction: Transaction) {
   );
 }
 
+function validSignedSubmissionPrograms(transaction: Transaction) {
+  if (transaction.instructions.length === 0 || transaction.instructions.length > 12) return false;
+  const programIds = transaction.instructions.map((instruction) => instruction.programId.toBase58());
+  const escrowProgramId = process.env.SOLANA_ESCROW_PROGRAM_ID ?? "";
+
+  // Phantom can append wallet-managed fee and safety instructions after the
+  // unsigned transaction has passed our strict simulation allowlist. A signed
+  // escrow submission must still contain the configured AdBidCoin program.
+  if (escrowProgramId && programIds.includes(escrowProgramId)) return true;
+
+  // Retain support for the legacy direct-USDC path without permitting an
+  // arbitrary signed transaction through the private RPC relay.
+  const allowed = allowedProgramIds();
+  return programIds.every((programId) => allowed.has(programId));
+}
+
 function validCompiledMessage(message: Message, wallet: string) {
   if (message.accountKeys[0]?.toBase58() !== wallet || message.instructions.length > 8) return false;
   const allowed = allowedProgramIds();
@@ -150,7 +166,7 @@ function validateSignedTransaction(request: RpcRequest, wallet: string) {
     const walletSignature = transaction.signatures.find(({ publicKey }) => publicKey.toBase58() === wallet)?.signature;
     if (!walletSignature) return false;
 
-    return validTransactionPrograms(transaction);
+    return validSignedSubmissionPrograms(transaction);
   } catch {
     return false;
   }
